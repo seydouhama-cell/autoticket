@@ -1,5 +1,5 @@
 // =============================================
-// AUTOTICKET - SERVEUR COMPLET AVEC MESOMB
+// AUTOTICKET - SERVEUR COMPLET AVEC PMAFRIK
 // Niger 🇳🇪
 // =============================================
 
@@ -9,18 +9,18 @@ const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const axios = require('axios');
-const { PaymentOperation, RandomGenerator } = require('@hachther/mesomb');
+const crypto = require('crypto');
 const multer = require('multer');
 const pdfParse = require('pdf-parse');
 require('dotenv').config();
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // =============================================
 // CONNEXION MONGODB
 // =============================================
-const MONGODB_URI = 'mongodb+srv://seydouhama_db_user:96724257Sey@cluster0.bvwootp.mongodb.net/autoticket';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://seydouhama_db_user:96724257Sey@cluster0.bvwootp.mongodb.net/autoticket';
 
 mongoose.connect(MONGODB_URI, {
   serverSelectionTimeoutMS: 30000,
@@ -31,7 +31,11 @@ mongoose.connect(MONGODB_URI, {
 .catch(err => console.log('❌ Erreur MongoDB:', err.message));
 
 app.use(cors());
-app.use(express.json());
+// Important : on garde le body brut pour vérifier la signature du webhook PMAfrik
+app.use(express.json({
+  verify: (req, res, buf) => { req.rawBody = buf; }
+}));
+app.use(express.urlencoded({ extended: true }));
 
 // =============================================
 // ROUTES - MIKROTIK (NOUVELLE ARCHITECTURE)
@@ -40,32 +44,13 @@ const mikrotikRoutes = require('./mikrotik/routes');
 app.use('/api/mikrotik', mikrotikRoutes);
 
 // =============================================
-// CONFIGURATION MESOMB
+// CONFIGURATION PMAFRIK
 // =============================================
-const MESOMB_API_HOST = 'https://mesomb.hachther.com';
-const MESOMB_API_VERSION = 'v1.1';
-const MESOMB_API_URL = `${MESOMB_API_HOST}/api/${MESOMB_API_VERSION}`;
-const MESOMB_APPLICATION_KEY = process.env.MESOMB_APPLICATION_KEY || '';
-const MESOMB_ACCESS_KEY = process.env.MESOMB_ACCESS_KEY || 'votre_access_key_ici';
-const MESOMB_SECRET_KEY = process.env.MESOMB_SECRET_KEY || 'votre_secret_key_ici';
-const MESOMB_COUNTRY = 'NE';
-const MESOMB_CURRENCY = 'XOF';
-
-const mesombClient = new PaymentOperation({
-  applicationKey: MESOMB_APPLICATION_KEY,
-  accessKey: MESOMB_ACCESS_KEY,
-  secretKey: MESOMB_SECRET_KEY
-});
-
-// Correspondance entre les boutons du site et les codes opérateur attendus par MeSomb
-const MESOMB_SERVICE_MAP = {
-  'airtelmoney': 'AIRTEL',
-  'airtel money': 'AIRTEL',
-  'orangemoney': 'ORANGE',
-  'orange money': 'ORANGE',
-  'moovflooz': 'MOOV',
-  'moov flooz': 'MOOV'
-};
+const PMA_BASE_URL = (process.env.PMA_BASE_URL || 'https://paiementmobileafrik.com').replace(/\/$/, '');
+const PMA_PUBLIC_KEY = process.env.PMA_PUBLIC_KEY || '';
+const PMA_SECRET = process.env.PMA_SECRET || '';
+const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://ton-projet.vercel.app').replace(/\/$/, '');
+const BACKEND_URL = (process.env.BACKEND_URL || 'https://ton-projet.onrender.com').replace(/\/$/, '');
 
 // =============================================
 // CONFIGURATION IMPORT PDF
@@ -149,10 +134,45 @@ async function createMikrotikUser(userId, username, password, zoneId) {
 }
 
 // =============================================
+// FONCTION - LIVRER TICKET APRES PAIEMENT
+// =============================================
+async function livrerTicket(order) {
+  const dejaPaye = await Order.findOne({ _id: order._id, status: 'paid' });
+  if (dejaPaye) return dejaPaye;
+
+  const ticket = await Ticket.findOne({ zoneId: order.zoneId, profileId: order.productId, etat: 'disponible' });
+  if (!ticket) {
+    order.status = 'failed';
+    await order.save();
+    return null;
+  }
+
+  ticket.etat = 'vendu';
+  ticket.dateVente = new Date();
+  ticket.clientPhone = order.customerPhone;
+  ticket.usedAt = new Date();
+  await ticket.save();
+
+  order.status = 'paid';
+  order.ticketId = ticket._id;
+  await order.save();
+
+  const user = await User.findById(order.userId);
+  if (user) {
+    user.balance = (user.balance || 0) + order.amount;
+    await user.save();
+    console.log(`💰 Vendeur crédité: +${order.amount} FCFA`);
+  }
+
+  await createMikrotikUser(order.userId, ticket.code, '123456', order.zoneId);
+  return order;
+}
+
+// =============================================
 // ROUTES - ACCUEIL
 // =============================================
 app.get('/', (req, res) => {
-  res.json({ message: '🚀 AutoTicket avec MeSomb, import PDF, MikroTik multiple et GPS !' });
+  res.json({ message: '🚀 AutoTicket avec PMAfrik, import PDF, MikroTik multiple et GPS !' });
 });
 
 // =============================================
@@ -339,7 +359,6 @@ app.post('/api/tickets/import-pdf', upload.single('file'), async (req, res) => {
     const text = data.text;
     const lines = text.split('\n').map(line => line.trim()).filter(line => line.length > 0);
     
-    // Format: 4 lettres + 4 chiffres (sans espace)
     const codes = lines.filter(line => /^[a-z]{4}\d{4}$/.test(line));
 
     if (codes.length === 0) {
@@ -349,12 +368,11 @@ app.post('/api/tickets/import-pdf', upload.single('file'), async (req, res) => {
       });
     }
 
-    // ✅ AJOUT : profileId = productId
     const tickets = codes.map(code => ({
       userId: userId,
       zoneId: zoneId,
       productId: productId,
-      profileId: productId, // ← CHAMP REQUIS
+      profileId: productId,
       code: code,
       username: code.substring(0, 4),
       password: code.substring(4, 8),
@@ -570,14 +588,14 @@ app.post('/api/withdrawals', async (req, res) => {
 });
 
 // =============================================
-// ROUTES - PAIEMENT AVEC MESOMB (AVEC ZONEID)
+// ROUTE - PAIEMENT PMAFRIK
 // =============================================
 
 app.post('/api/payment/initiate', async (req, res) => {
   try {
-    const { userId, productId, customerPhone, method } = req.body;
+    const { userId, productId, customerPhone } = req.body;
 
-    console.log(`📝 Tentative de paiement: userId=${userId}, productId=${productId}, phone=${customerPhone}`);
+    console.log(`📝 Paiement PMAfrik: userId=${userId}, productId=${productId}, phone=${customerPhone}`);
 
     if (!userId || !productId || !customerPhone) {
       return res.status(400).json({ message: 'Tous les champs sont requis' });
@@ -585,7 +603,6 @@ app.post('/api/payment/initiate', async (req, res) => {
 
     const product = await Product.findOne({ _id: productId, userId });
     if (!product) {
-      console.log(`❌ Forfait non trouvé: ${productId}`);
       return res.status(404).json({ message: 'Forfait non trouvé' });
     }
 
@@ -594,144 +611,8 @@ app.post('/api/payment/initiate', async (req, res) => {
       return res.status(400).json({ message: 'Aucune zone associée à ce forfait' });
     }
 
-    console.log('🔍 DEBUG recherche ticket:');
-    console.log('   zoneId utilisé:', zoneId.toString());
-    console.log('   productId (= profileId cherché):', productId);
-    const totalTicketsZone = await Ticket.countDocuments({ zoneId });
-    const totalTicketsProfil = await Ticket.countDocuments({ profileId: productId });
-    const totalTicketsDispo = await Ticket.countDocuments({ zoneId, etat: 'disponible' });
-    console.log('   Tickets total dans cette zone:', totalTicketsZone);
-    console.log('   Tickets total avec ce profileId (toutes zones):', totalTicketsProfil);
-    console.log('   Tickets disponibles dans cette zone (tout profileId confondu):', totalTicketsDispo);
-    const sample = await Ticket.findOne({ zoneId });
-    if (sample) {
-      console.log('   Exemple ticket de cette zone -> profileId:', sample.profileId ? sample.profileId.toString() : 'AUCUN', '| etat:', sample.etat);
-    }
-
-    const ticket = await Ticket.findOne({ zoneId, profileId: productId, etat: 'disponible' });
-    if (!ticket) {
-      return res.status(400).json({ message: 'Plus de tickets disponibles pour cette zone' });
-    }
-
-    console.log(`✅ Ticket trouvé: ${ticket.code} pour la zone ${zoneId}`);
-
-    const order = new Order({
-      userId,
-      zoneId,
-      productId,
-      customerPhone,
-      amount: product.price,
-      status: 'pending',
-      transactionId: `PAY-${Date.now()}-${Math.floor(Math.random() * 10000)}`
-    });
-    await order.save();
-
-    try {
-      const mesombService = MESOMB_SERVICE_MAP[(method || '').toLowerCase()] || 'AIRTEL';
-
-      const mesombResponse = await mesombClient.makeCollect({
-        payer: customerPhone,
-        amount: product.price,
-        service: mesombService,
-        country: MESOMB_COUNTRY,
-        currency: MESOMB_CURRENCY,
-        nonce: RandomGenerator.nonce(),
-        customer: {
-          email: 'client@autoticket.com',
-          firstName: 'Client',
-          lastName: 'AutoTicket',
-          town: 'Niamey',
-          region: 'Niamey',
-          country: MESOMB_COUNTRY,
-          address: 'Niger'
-        }
-      });
-
-      console.log('✅ Réponse MeSomb - succès opération:', mesombResponse.isOperationSuccess());
-      console.log('✅ Réponse MeSomb - succès transaction:', mesombResponse.isTransactionSuccess());
-
-      if (mesombResponse.isOperationSuccess() && mesombResponse.isTransactionSuccess()) {
-        ticket.etat = 'vendu';
-        ticket.dateVente = new Date();
-        ticket.clientPhone = customerPhone;
-        ticket.usedAt = new Date();
-        await ticket.save();
-
-        order.status = 'paid';
-        order.ticketId = ticket._id;
-        await order.save();
-
-        const user = await User.findById(userId);
-        if (user) {
-          user.balance = (user.balance || 0) + product.price;
-          await user.save();
-          console.log(`💰 Vendeur crédité: +${product.price} FCFA`);
-        }
-
-        await createMikrotikUser(userId, ticket.code, '123456', zoneId);
-
-        return res.json({
-          success: true,
-          message: 'Paiement confirmé ! Ticket reçu.',
-          ticket: { code: ticket.code },
-          orderId: order._id,
-          amount: product.price
-        });
-      } else {
-        order.status = 'failed';
-        await order.save();
-        return res.status(400).json({
-          success: false,
-          message: 'Erreur paiement',
-          error: mesombResponse.message || 'Transaction refusée par MeSomb'
-        });
-      }
-    } catch (mesombError) {
-      console.error('❌ Erreur MeSomb - message:', mesombError.message);
-      if (mesombError.response) {
-        console.error('❌ Erreur MeSomb - statut HTTP:', mesombError.response.status);
-        console.error('❌ Erreur MeSomb - corps de la réponse:', JSON.stringify(mesombError.response.data));
-      }
-      order.status = 'failed';
-      await order.save();
-      return res.status(500).json({
-        success: false,
-        message: 'Erreur de paiement. Veuillez réessayer.',
-        error: mesombError.response ? mesombError.response.data : mesombError.message
-      });
-    }
-  } catch (error) {
-    console.error('❌ Erreur paiement:', error);
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
-});
-
-// =============================================
-// ROUTE - PAIEMENT I-PAY (AVEC ZONEID)
-// =============================================
-
-app.post('/api/payment/ipay/initiate', async (req, res) => {
-  try {
-    const { userId, productId, customerPhone, paymentType } = req.body;
-
-    console.log(`📝 Paiement i-pay: userId=${userId}, type=${paymentType}, phone=${customerPhone}`);
-
-    if (!userId || !productId || !customerPhone || !paymentType) {
-      return res.status(400).json({ message: 'Tous les champs sont requis' });
-    }
-
-    const product = await Product.findOne({ _id: productId, userId });
-    if (!product) {
-      return res.status(404).json({ message: 'Forfait non trouvé' });
-    }
-
-    const zoneId = product.zoneId;
-    if (!zoneId) {
-      return res.status(400).json({ message: 'Aucune zone associée à ce forfait' });
-    }
-
-    const ticket = await Ticket.findOne({ zoneId, profileId: productId, etat: 'disponible' });
-    if (!ticket) {
+    const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
+    if (ticketDispo === 0) {
       return res.status(400).json({ message: 'Plus de tickets disponibles pour cette zone' });
     }
 
@@ -742,67 +623,48 @@ app.post('/api/payment/ipay/initiate', async (req, res) => {
       customerPhone,
       amount: product.price,
       status: 'pending',
-      transactionId: `IPAY-${Date.now()}-${Math.floor(Math.random() * 10000)}`
+      transactionId: `PMA-${Date.now()}-${Math.floor(Math.random() * 10000)}`
     });
     await order.save();
 
-    const response = await axios.post('https://api.i-pay.money/v1/payment', {
+    const pmaRes = await axios.post(`${PMA_BASE_URL}/api/v1/pay`, {
       amount: product.price,
-      msisdn: customerPhone,
-      paymentType: paymentType,
+      currency: 'XOF',
+      customerPhone: customerPhone,
+      callbackUrl: `${BACKEND_URL}/api/payment/webhook-pma`,
+      returnUrl: `${FRONTEND_URL}/achat.html?orderId=${order._id}`,
       reference: order.transactionId,
-      description: `Ticket ${product.name}`,
-      country: 'NE',
-      currency: 'XOF'
+      description: `AutoTicket - ${product.name}`
     }, {
       headers: {
-        'X-Api-Key': process.env.IPAY_API_KEY,
-        'X-Secret-Key': process.env.IPAY_SECRET_KEY,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'X-API-Key': PMA_PUBLIC_KEY
       },
       timeout: 30000
     });
 
-    console.log('✅ Réponse i-pay:', response.data);
+    const data = pmaRes.data;
+    console.log('✅ PMAfrik réponse:', data);
 
-    if (response.data && response.data.success) {
-      ticket.etat = 'vendu';
-      ticket.dateVente = new Date();
-      ticket.clientPhone = customerPhone;
-      ticket.usedAt = new Date();
-      await ticket.save();
+    const paymentUrl = data.paymentUrl || data.url || data.checkoutUrl || data.data?.paymentUrl;
+    const paymentId = data.id || data.paymentId || data.reference || data.data?.id;
 
-      order.status = 'paid';
-      order.ticketId = ticket._id;
-      await order.save();
-
-      const user = await User.findById(userId);
-      if (user) {
-        user.balance = (user.balance || 0) + product.price;
-        await user.save();
-      }
-
-      await createMikrotikUser(userId, ticket.code, '123456', zoneId);
-
-      return res.json({
-        success: true,
-        message: 'Paiement confirmé ! Ticket reçu.',
-        ticket: { code: ticket.code },
-        orderId: order._id,
-        amount: product.price
-      });
-    } else {
+    if (!paymentUrl) {
       order.status = 'failed';
       await order.save();
-      return res.status(400).json({
-        success: false,
-        message: 'Erreur paiement i-pay',
-        error: response.data?.message || 'Transaction échouée'
-      });
+      return res.status(500).json({ success: false, message: 'PMAfrik n’a pas renvoyé de paymentUrl', data });
     }
+
+    return res.json({
+      success: true,
+      paymentUrl,
+      paymentId,
+      orderId: order._id
+    });
+
   } catch (error) {
-    console.error('❌ Erreur i-pay:', error.message);
-    res.status(500).json({ message: 'Erreur', error: error.message });
+    console.error('❌ Erreur PMAfrik initiate:', error.response?.data || error.message);
+    return res.status(500).json({ success: false, message: 'Erreur initiation paiement', error: error.response?.data || error.message });
   }
 });
 
@@ -838,59 +700,76 @@ app.get('/api/payment/status/:orderId', async (req, res) => {
 });
 
 // =============================================
-// ROUTE - WEBHOOK MESOMB
+// ROUTE - WEBHOOK PMAFRIK
 // =============================================
 
-app.post('/api/payment/webhook', async (req, res) => {
+app.post('/api/payment/webhook-pma', async (req, res) => {
   try {
-    const { transactionId, status, phone } = req.body;
-    const order = await Order.findOne({ transactionId });
-    if (!order) {
-      return res.status(404).json({ message: 'Commande non trouvée' });
+    const signature = req.headers['x-pmaafrik-signature'];
+    const raw = req.rawBody ? req.rawBody.toString() : JSON.stringify(req.body);
+
+    if (PMA_SECRET && signature) {
+      const expected = crypto.createHmac('sha256', PMA_SECRET).update(raw).digest('hex');
+      if (signature !== expected) {
+        console.log('❌ Webhook PMA signature invalide');
+        return res.status(401).send('Bad signature');
+      }
     }
 
-    if (status === 'success') {
-      const ticket = await Ticket.findOne({ zoneId: order.zoneId, profileId: order.productId, etat: 'disponible' });
-      if (!ticket) {
-        order.status = 'failed';
-        await order.save();
-        return res.status(400).json({ message: 'Stock épuisé' });
+    console.log('📩 Webhook PMA reçu:', req.body);
+    const { reference, transactionId, paymentId, id, status } = req.body;
+    const ref = reference || transactionId;
+
+    let order = null;
+    if (ref) order = await Order.findOne({ transactionId: ref });
+    if (!order && ref) order = await Order.findById(ref).catch(() => null);
+    if (!order) return res.status(404).json({ message: 'Commande non trouvée' });
+
+    const statut = (status || req.body.paymentStatus || '').toString().toLowerCase();
+
+    if (['success', 'paid', 'completed', 'successful'].includes(statut)) {
+      // Double vérification chez PMAfrik
+      try {
+        const pid = paymentId || id;
+        if (pid && pid !== ref) {
+          const verif = await axios.get(`${PMA_BASE_URL}/api/v1/payments/${pid}`, {
+            headers: {
+              'X-API-Key': PMA_PUBLIC_KEY
+            },
+            timeout: 10000
+          });
+          console.log('🔍 Vérif PMA:', verif.data);
+          const vStatut = (verif.data.status || verif.data.data?.status || '').toString().toLowerCase();
+          if (vStatut && !['success', 'paid', 'completed', 'successful'].includes(vStatut)) {
+            return res.json({ ok: true, message: 'Paiement pas encore confirmé chez PMA' });
+          }
+        }
+      } catch (e) {
+        console.log('⚠️ Vérif PMA échouée, on se fie au webhook:', e.message);
       }
 
-      await createMikrotikUser(order.userId, ticket.code, '123456', order.zoneId);
-
-      ticket.etat = 'vendu';
-      ticket.dateVente = new Date();
-      ticket.clientPhone = phone || order.customerPhone;
-      ticket.usedAt = new Date();
-      await ticket.save();
-
-      order.status = 'paid';
-      order.ticketId = ticket._id;
-      await order.save();
-
-      const user = await User.findById(order.userId);
-      if (user) {
-        user.balance += order.amount;
-        await user.save();
-      }
-
-      res.json({ success: true, message: 'Paiement confirmé', ticket: { code: ticket.code } });
+      await livrerTicket(order);
+      return res.json({ success: true, message: 'Paiement confirmé' });
     } else {
       order.status = 'failed';
       await order.save();
-      res.json({ success: false, message: 'Paiement échoué' });
+      return res.json({ success: false, message: 'Paiement échoué' });
     }
   } catch (error) {
-    console.error('❌ Erreur webhook:', error);
+    console.error('❌ Erreur webhook PMA:', error);
     res.status(500).json({ message: 'Erreur webhook' });
   }
+});
+
+// Garde l'ancien webhook pour compatibilité si PMAfrik appelle /api/payment/webhook
+app.post('/api/payment/webhook', (req, res, next) => {
+  req.url = '/api/payment/webhook-pma';
+  app.handle(req, res, next);
 });
 
 // =============================================
 // ROUTES - ABONNEMENT
 // =============================================
-
 app.post('/api/subscription/pay', async (req, res) => {
   try {
     const { userId, plan, phone, method, amount } = req.body;
@@ -969,7 +848,6 @@ app.get('/api/subscription/:userId', async (req, res) => {
 // =============================================
 // ROUTES ADMIN - COMMISSIONS
 // =============================================
-
 app.get('/api/admin/commissions/stats', async (req, res) => {
   try {
     const withdrawals = await Withdrawal.find({ status: 'completed' });
