@@ -1,348 +1,120 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-  <title>Acheter un ticket WiFi 🇳🇪</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f5f7fa; padding: 20px; }
-    .container { max-width: 480px; margin: 0 auto; background: white; border-radius: 20px; padding: 24px 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
-    h1 { font-size: 24px; font-weight: 700; color: #0d1b2a; text-align: center; margin-bottom: 8px; }
-    .subtitle { text-align: center; color: #7f8c8d; font-size: 14px; margin-bottom: 24px; }
-    .form-group { margin-bottom: 16px; }
-    label { display: block; font-size: 14px; font-weight: 600; color: #2c3e50; margin-bottom: 4px; }
-    input, select { width: 100%; padding: 12px 14px; border: 2px solid #e0e4e8; border-radius: 12px; font-size: 16px; transition: border 0.3s; background: #fafbfc; }
-    input:focus, select:focus { border-color: #e67e22; outline: none; background: white; }
-    .btn { display: inline-block; width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s; text-align: center; }
-    .btn-primary { background: #e67e22; color: white; }
-    .btn-primary:hover { background: #d35400; }
-    .btn-success { background: #27ae60; color: white; }
-    .btn-success:hover { background: #1e8449; }
-    .btn-outline { background: transparent; color: #e67e22; border: 2px solid #e67e22; }
-    .btn-outline:hover { background: #e67e22; color: white; }
-    .btn-danger { background: #e74c3c; color: white; }
-    .btn-danger:hover { background: #c0392b; }
-    .card { background: #f8f9fa; border-radius: 14px; padding: 16px; margin-bottom: 12px; border: 1px solid #e9ecef; transition: all 0.3s; cursor: pointer; }
-    .card:hover { border-color: #e67e22; box-shadow: 0 2px 8px rgba(230,126,34,0.15); }
-    .card.selected { border-color: #27ae60; background: #f0fff4; }
-    .card-title { font-weight: 700; font-size: 17px; color: #1a1a2e; }
-    .card-price { font-size: 20px; font-weight: 700; color: #e67e22; }
-    .card-sub { color: #7f8c8d; font-size: 13px; }
-    .alert { padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; font-size: 14px; }
-    .alert-success { background: #d5f5e3; color: #1a7a42; border: 1px solid #a9dfbf; }
-    .alert-error { background: #fadbd8; color: #922b21; border: 1px solid #f5b7b1; }
-    .alert-info { background: #d6eaf8; color: #1a5276; border: 1px solid #aed6f1; }
-    .hidden { display: none; }
-    #ticket-code { background: #1a1a2e; color: #27ae60; padding: 20px; border-radius: 14px; font-size: 24px; font-family: monospace; text-align: center; letter-spacing: 2px; margin: 16px 0; word-break: break-all; }
-    .footer { text-align: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid #e9ecef; font-size: 13px; color: #7f8c8d; }
-    .loading { text-align: center; padding: 30px 0; }
-    .loading .spinner { font-size: 40px; display: block; margin-bottom: 12px; animation: spin 1s linear infinite; }
-    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    .retry-btn { margin-top: 12px; }
-    .payment-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
-    .payment-buttons .btn { width: 100%; padding: 12px; border: none; border-radius: 12px; color: white; font-weight: 600; cursor: pointer; font-size: 14px; transition: all 0.3s; }
-    .payment-buttons .btn:hover { transform: scale(1.02); opacity: 0.9; }
-    .btn-airtel { background: #e67e22; }
-    .btn-orange { background: #f39c12; }
-    .btn-moov { background: #8e44ad; }
-    .btn-amanata { background: #2ecc71; }
-    .btn-mynita { background: #3498db; grid-column: span 2; }
-    @media (max-width: 480px) { body { padding: 10px; } .container { padding: 16px; } .payment-buttons { grid-template-columns: 1fr 1fr; } .btn-mynita { grid-column: span 2; } }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acheter un ticket WiFi 🇳🇪</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Tahoma,sans-serif;background:#f5f7fa;padding:20px}
+.container{max-width:480px;margin:0 auto;background:white;border-radius:20px;padding:24px 20px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+h1{font-size:24px;text-align:center;margin-bottom:8px}
+.subtitle{text-align:center;color:#7f8c8d;font-size:14px;margin-bottom:24px}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;text-align:center}
+.btn-primary{background:#e67e22;color:white}
+.btn-success{background:#27ae60;color:white}
+.btn-outline{background:transparent;color:#e67e22;border:2px solid #e67e22}
+.btn-danger{background:#e74c3c;color:white}
+.card{background:#f8f9fa;border-radius:14px;padding:16px;margin-bottom:12px;border:1px solid #e9ecef;cursor:pointer}
+.card.selected{border-color:#27ae60;background:#f0fff4}
+.card-title{font-weight:700;font-size:17px}
+.card-price{font-size:20px;font-weight:700;color:#e67e22}
+.card-sub{color:#7f8c8d;font-size:13px}
+.alert{padding:12px 16px;border-radius:12px;margin-bottom:16px;font-size:14px}
+.alert-error{background:#fadbd8;color:#922b21}
+.alert-info{background:#d6eaf8;color:#1a5276}
+.alert-success{background:#d5f5e3;color:#1a7a42}
+.hidden{display:none}
+#ticket-code{background:#1a1a2e;color:#27ae60;padding:20px;border-radius:14px;font-size:24px;font-family:monospace;text-align:center;letter-spacing:2px;margin:16px 0;word-break:break-all}
+.footer{text-align:center;margin-top:20px;padding-top:16px;border-top:1px solid #e9ecef;font-size:13px;color:#7f8c8d}
+.form-group{margin-bottom:16px}label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;font-size:16px}
+.payment-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.payment-buttons .btn{padding:12px;font-size:14px;color:white}
+</style>
 </head>
 <body>
-  <div class="container">
-    <h1>🛜 Ticket WiFi</h1>
-    <p class="subtitle">Achetez votre accès Internet en 1 minute</p>
-
-    <div id="alert"></div>
-
-    <!-- ÉTAPE 1 : Choix du forfait -->
-    <div id="step-products">
-      <h2 style="font-size:18px;font-weight:600;color:#1b3a4b;margin-bottom:16px;border-left:4px solid #e67e22;padding-left:12px;">📶 Choisissez votre forfait</h2>
-      <div id="products-list">
-        <div class="loading">
-          <span class="spinner">⏳</span>
-          <p>Chargement des forfaits...</p>
-          <p style="font-size:13px;color:#7f8c8d;">Le serveur peut mettre 30 secondes à répondre.</p>
-        </div>
-      </div>
-      <button class="btn btn-danger" id="refresh-btn" style="margin-top:12px;">🔄 Réessayer</button>
-    </div>
-
-    <!-- ÉTAPE 2 : Paiement -->
-    <div id="step-payment" class="hidden">
-      <h2 style="font-size:18px;font-weight:600;color:#1b3a4b;margin-bottom:16px;border-left:4px solid #e67e22;padding-left:12px;">💳 Paiement</h2>
-      
-      <div class="form-group">
-        <label>Numéro de téléphone</label>
-        <input type="tel" id="customer-phone" placeholder="Ex: 96724257" required>
-        <small style="color:#7f8c8d;">Entrez votre numéro Mobile Money</small>
-      </div>
-
-      <div class="payment-buttons">
-        <button class="btn btn-airtel" onclick="initiatePayment('airtelmoney')">📱 Airtel Money</button>
-        <button class="btn btn-orange" onclick="initiatePayment('orangemoney')">📱 Orange Money</button>
-        <button class="btn btn-moov" onclick="initiatePayment('moov')">📱 Moov Flooz</button>
-        <button class="btn btn-amanata" onclick="initiatePayment('amanata')">📱 AmanaTa</button>
-        <button class="btn btn-mynita" onclick="initiatePayment('myNita')">📱 MyNita</button>
-      </div>
-
-      <button class="btn btn-outline" id="back-btn" style="margin-top:8px;">← Retour</button>
-    </div>
-
-    <!-- ÉTAPE 3 : Chargement -->
-    <div id="step-loading" class="hidden">
-      <div class="loading">
-        <span class="spinner">⏳</span>
-        <p>Confirmation du paiement en cours...</p>
-        <p style="font-size:13px;color:#7f8c8d;">Veuillez patienter quelques secondes.</p>
-      </div>
-    </div>
-
-    <!-- ÉTAPE 4 : Succès -->
-    <div id="step-success" class="hidden" style="text-align:center;">
-      <h2 style="font-size:18px;font-weight:600;color:#1b3a4b;margin-bottom:8px;">✅ Ticket reçu !</h2>
-      <p style="font-size:14px;color:#7f8c8d;">Voici votre code d'accès :</p>
-      <div id="ticket-code">WIFI-XXXX</div>
-      <p style="font-size:13px;color:#7f8c8d;">Saisissez ce code sur le portail captif du WiFi.</p>
-      <button class="btn btn-success" id="reset-btn">🔁 Nouvel achat</button>
-    </div>
-
-    <div class="footer">
-      <p>🔒 Paiement sécurisé - Mobile Money</p>
-    </div>
-  </div>
-
-  <script>
-    // =============================================
-    // CONFIGURATION
-    // =============================================
-    const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
-    const USER_ID = '6a7bb70e141903b3a25d9366'; // garba
-
-    let selectedProductId = null;
-    let currentOrderId = null;
-
-    function showMessage(message, type) {
-      const alertDiv = document.getElementById('alert');
-      alertDiv.className = `alert alert-${type}`;
-      alertDiv.textContent = message;
-      setTimeout(() => alertDiv.innerHTML = '', 8000);
-    }
-
-    function formatPrice(amount) {
-      return amount.toLocaleString() + ' FCFA';
-    }
-
-    // =============================================
-    // API CALL AVEC TIMEOUT 30 SECONDES
-    // =============================================
-    async function apiCall(endpoint, method, data) {
-      try {
-        const options = { 
-          method: method || 'GET', 
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(30000)
-        };
-        if (data) options.body = JSON.stringify(data);
-        
-        console.log(`📡 Appel API: ${API_URL}${endpoint}`);
-        const response = await fetch(API_URL + endpoint, options);
-        
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`Erreur ${response.status}: ${errorText}`);
-        }
-        return await response.json();
-      } catch (error) {
-        console.error('API Error:', error);
-        throw error;
-      }
-    }
-
-    // =============================================
-    // CHARGER LES PRODUITS
-    // =============================================
-    async function loadProducts() {
-      const container = document.getElementById('products-list');
-      container.innerHTML = `
-        <div class="loading">
-          <span class="spinner">⏳</span>
-          <p>Chargement des forfaits...</p>
-          <p style="font-size:13px;color:#7f8c8d;">Le serveur peut mettre 30 secondes à répondre.</p>
-        </div>
-      `;
-
-      try {
-        console.log(`📡 Chargement des produits pour USER_ID: ${USER_ID}`);
-        const products = await apiCall(`/products/${USER_ID}`, 'GET');
-        console.log('📦 Produits reçus:', products);
-        
-        container.innerHTML = '';
-        
-        if (!products || products.length === 0) {
-          container.innerHTML = `
-            <div class="alert alert-info">
-              📭 Aucun forfait disponible.<br>
-              <small>Connectez-vous au dashboard pour créer des forfaits.</small>
-            </div>
-          `;
-          return;
-        }
-
-        products.forEach(product => {
-          const div = document.createElement('div');
-          div.className = 'card';
-          div.innerHTML = `
-            <div class="card-title">${product.name}</div>
-            <div class="card-price">${formatPrice(product.price)}</div>
-            <div class="card-sub">⏱ Durée : ${product.duration}</div>
-            <button class="btn btn-primary" style="margin-top:10px;" data-product-id="${product._id}">Sélectionner</button>
-          `;
-          container.appendChild(div);
-        });
-
-        document.querySelectorAll('[data-product-id]').forEach(btn => {
-          btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            selectedProductId = this.dataset.productId;
-            document.getElementById('step-products').classList.add('hidden');
-            document.getElementById('step-payment').classList.remove('hidden');
-            document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
-            this.closest('.card').classList.add('selected');
-          });
-        });
-
-        document.querySelectorAll('.card').forEach(card => {
-          card.addEventListener('click', function() {
-            const btn = this.querySelector('[data-product-id]');
-            if (btn) btn.click();
-          });
-        });
-
-      } catch (error) {
-        console.error('❌ Erreur chargement:', error);
-        container.innerHTML = `
-          <div class="alert alert-error">
-            ❌ Impossible de charger les forfaits.<br>
-            <small>${error.message}</small>
-          </div>
-          <button class="btn btn-primary retry-btn" onclick="loadProducts()">🔄 Réessayer</button>
-        `;
-        showMessage('Erreur de connexion au serveur. Vérifiez votre connexion.', 'error');
-      }
-    }
-
-    // =============================================
-    // PAIEMENT AVEC I-PAY / MESOMB
-    // =============================================
-
-    async function initiatePayment(paymentType) {
-      const phone = document.getElementById('customer-phone').value.trim();
-      
-      if (!phone || phone.length < 8) {
-        showMessage('Veuillez entrer un numéro de téléphone valide (8 chiffres minimum).', 'error');
-        document.getElementById('customer-phone').focus();
-        return;
-      }
-
-      if (!selectedProductId) {
-        showMessage('Veuillez sélectionner un forfait.', 'error');
-        return;
-      }
-
-      document.getElementById('step-payment').classList.add('hidden');
-      document.getElementById('step-loading').classList.remove('hidden');
-
-      try {
-        let endpoint = '/payment/initiate';
-        let payload = {
-          userId: USER_ID,
-          productId: selectedProductId,
-          customerPhone: phone,
-          method: paymentType
-        };
-
-        if (paymentType === 'amanata' || paymentType === 'myNita') {
-          endpoint = '/payment/ipay/initiate';
-          payload = {
-            userId: USER_ID,
-            productId: selectedProductId,
-            customerPhone: phone,
-            paymentType: paymentType
-          };
-        }
-
-        const response = await apiCall(endpoint, 'POST', payload);
-
-        if (response.success) {
-          showSuccess(response.ticket.code);
-        } else {
-          throw new Error(response.message || 'Paiement échoué');
-        }
-      } catch (error) {
-        console.error('Erreur paiement:', error);
-        showMessage('❌ ' + error.message, 'error');
-        document.getElementById('step-loading').classList.add('hidden');
-        document.getElementById('step-payment').classList.remove('hidden');
-      }
-    }
-
-    // =============================================
-    // VÉRIFIER LE BACKEND
-    // =============================================
-    async function checkBackend() {
-      try {
-        console.log('🔍 Vérification du backend...');
-        const response = await fetch(API_URL + '/', { signal: AbortSignal.timeout(10000) });
-        if (!response.ok) throw new Error('Backend inaccessible');
-        console.log('✅ Backend connecté');
-        showMessage('✅ Connexion au serveur établie', 'success');
-      } catch (error) {
-        console.warn('⚠️ Backend lent ou inaccessible:', error.message);
-        showMessage('⏳ Connexion au serveur en cours... Le premier chargement peut prendre 30 secondes.', 'info');
-      }
-    }
-
-    function showSuccess(ticketCode) {
-      document.getElementById('step-loading').classList.add('hidden');
-      document.getElementById('step-success').classList.remove('hidden');
-      document.getElementById('ticket-code').textContent = ticketCode || 'WIFI-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-      showMessage('✅ Paiement confirmé ! Ticket reçu.', 'success');
-    }
-
-    function resetPurchase() {
-      selectedProductId = null;
-      currentOrderId = null;
-      document.getElementById('step-success').classList.add('hidden');
-      document.getElementById('step-payment').classList.add('hidden');
-      document.getElementById('step-loading').classList.add('hidden');
-      document.getElementById('step-products').classList.remove('hidden');
-      document.getElementById('customer-phone').value = '';
-      document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
-      loadProducts();
-    }
-
-    // =============================================
-    // ÉVÉNEMENTS
-    // =============================================
-    document.getElementById('back-btn').addEventListener('click', resetPurchase);
-    document.getElementById('reset-btn').addEventListener('click', resetPurchase);
-    document.getElementById('refresh-btn').addEventListener('click', loadProducts);
-
-    document.getElementById('customer-phone').addEventListener('keydown', function(e) {
-      if (e.key === 'Enter') {
-        // Si un paiement est en cours, ne rien faire
-      }
-    });
-
-    // =============================================
-    // CHARGEMENT INITIAL
-    // =============================================
-    checkBackend();
-    loadProducts();
-  </script>
+<div class="container">
+<h1>🛜 Ticket WiFi</h1>
+<p class="subtitle">Achetez votre accès Internet en 1 minute</p>
+<div id="alert"></div>
+<div id="step-products">
+<h2>📶 Choisissez votre forfait</h2><br>
+<div id="products-list"><p>⏳ Chargement...</p></div>
+<button class="btn btn-danger" id="refresh-btn" style="margin-top:12px">🔄 Réessayer</button>
+</div>
+<div id="step-payment" class="hidden">
+<h2>💳 Paiement</h2><br>
+<div class="form-group"><label>Numéro de téléphone</label><input type="tel" id="customer-phone" placeholder="Ex: 96724257"></div>
+<div class="payment-buttons">
+<button class="btn" style="background:#e67e22" onclick="initiatePayment('airtelmoney')">📱 Airtel Money</button>
+<button class="btn" style="background:#f39c12" onclick="initiatePayment('orangemoney')">📱 Orange Money</button>
+<button class="btn" style="background:#8e44ad" onclick="initiatePayment('moov')">📱 Moov Flooz</button>
+<button class="btn" style="background:#2ecc71" onclick="initiatePayment('amanata')">📱 AmanaTa</button>
+<button class="btn" style="background:#3498db;grid-column:span 2" onclick="initiatePayment('myNita')">📱 MyNita</button>
+</div>
+<button class="btn btn-outline" id="back-btn">← Retour</button>
+</div>
+<div id="step-loading" class="hidden"><p style="text-align:center;padding:30px">⏳ Confirmation du paiement...</p></div>
+<div id="step-success" class="hidden" style="text-align:center"><h2>✅ Ticket reçu !</h2><div id="ticket-code">WIFI-XXXX</div><button class="btn btn-success" id="reset-btn">🔁 Nouvel achat</button></div>
+<div class="footer"><p>🔒 Paiement sécurisé - Mobile Money</p></div>
+</div>
+<script>
+const API_URL='https://autoticket-backend-ktsj.onrender.com/api';
+const params=new URLSearchParams(window.location.search);
+const ZONE_ID=params.get('zone')||params.get('zoneId')||'';
+const USER_ID=params.get('user')||'';
+let selectedProductId=null;
+function showMessage(m,t){const a=document.getElementById('alert');a.className='alert alert-'+t;a.textContent=m;setTimeout(()=>a.innerHTML='',8000)}
+async function apiCall(endpoint,method,data){
+  const o={method:method||'GET',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(30000)};
+  if(data) o.body=JSON.stringify(data);
+  console.log('📡',API_URL+endpoint);
+  const r=await fetch(API_URL+endpoint,o);
+  if(!r.ok) throw new Error('Erreur '+r.status+': '+await r.text());
+  return await r.json();
+}
+async function loadProducts(){
+  const c=document.getElementById('products-list');
+  c.innerHTML='<p>⏳ Chargement...</p>';
+  if(!ZONE_ID){c.innerHTML='<div class="alert alert-info">📭 Lien invalide, pas de zone. Scannez le nouveau QR depuis le dashboard.</div>';return;}
+  // Essaie les 2 endpoints possibles du backend
+  let products=null,lastErr=null;
+  const tries=[`/forfaits?zoneId=${ZONE_ID}`,`/forfaits?zone=${ZONE_ID}`,`/products/${ZONE_ID}`,`/products?zoneId=${ZONE_ID}`,`/zones/${ZONE_ID}/forfaits`];
+  for(const ep of tries){
+    try{ const res=await apiCall(ep,'GET'); products=Array.isArray(res)?res:(res.forfaits||res.products||res.data||[]); if(products.length>0) break; }catch(e){ lastErr=e; console.log('Essai raté',ep,e.message); }
+  }
+  if(!products||products.length===0){
+    c.innerHTML=`<div class="alert alert-info">📭 Aucun forfait disponible.<br><small>Zone: ${ZONE_ID}<br>${lastErr?lastErr.message:''}</small></div>`; return;
+  }
+  c.innerHTML='';
+  products.forEach(p=>{
+    const dur=p.duration||p.duree||(p.durationHours?p.durationHours+'h':(p.durationMinutes?p.durationMinutes+'min':''));
+    const div=document.createElement('div'); div.className='card';
+    div.innerHTML=`<div class="card-title">${p.name||p.nom}</div><div class="card-price">${Number(p.price||p.prix||0).toLocaleString()} FCFA</div><div class="card-sub">⏱ Durée : ${dur}</div><button class="btn btn-primary" style="margin-top:10px" data-id="${p._id||p.id}">Sélectionner</button>`;
+    div.onclick=()=>{selectedProductId=p._id||p.id;document.getElementById('step-products').classList.add('hidden');document.getElementById('step-payment').classList.remove('hidden');};
+    c.appendChild(div);
+  });
+}
+async function initiatePayment(type){
+  const phone=document.getElementById('customer-phone').value.trim();
+  if(!phone||phone.length<8){showMessage('Numéro invalide','error');return;}
+  if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
+  document.getElementById('step-payment').classList.add('hidden');
+  document.getElementById('step-loading').classList.remove('hidden');
+  try{
+    let endpoint='/payment/initiate';
+    let payload={userId:USER_ID,zoneId:ZONE_ID,productId:selectedProductId,forfaitId:selectedProductId,customerPhone:phone,method:type};
+    if(type==='amanata'||type==='myNita'){endpoint='/payment/ipay/initiate';payload.paymentType=type;}
+    const res=await apiCall(endpoint,'POST',payload);
+    if(res.success){document.getElementById('step-loading').classList.add('hidden');document.getElementById('step-success').classList.remove('hidden');document.getElementById('ticket-code').textContent=(res.ticket&&res.ticket.code)||'WIFI-'+Math.random().toString(36).substring(2,8).toUpperCase();}
+    else throw new Error(res.message||'Paiement échoué');
+  }catch(e){showMessage('❌ '+e.message,'error');document.getElementById('step-loading').classList.add('hidden');document.getElementById('step-payment').classList.remove('hidden');}
+}
+document.getElementById('back-btn').onclick=()=>{document.getElementById('step-payment').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');};
+document.getElementById('reset-btn').onclick=()=>{document.getElementById('step-success').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');loadProducts();};
+document.getElementById('refresh-btn').onclick=loadProducts;
+loadProducts();
+</script>
 </body>
 </html>
