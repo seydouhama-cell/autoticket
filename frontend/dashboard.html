@@ -9,21 +9,7 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #1a1a2e; }
     .app { display: flex; min-height: 100vh; }
-
-    .sidebar {
-      width: 260px;
-      background: #0d1b2a;
-      color: #c9d1d9;
-      padding: 24px 16px;
-      display: flex;
-      flex-direction: column;
-      position: fixed;
-      top: 0;
-      left: 0;
-      bottom: 0;
-      overflow-y: auto;
-      z-index: 1000;
-    }
+    .sidebar { width: 260px; background: #0d1b2a; color: #c9d1d9; padding: 24px 16px; display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0; overflow-y: auto; z-index: 1000; }
     .sidebar .logo { font-size: 22px; font-weight: 700; color: #e67e22; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
     .sidebar .logo span { color: white; }
     .sidebar .user-info { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 16px; margin: 16px 0 24px 0; text-align: center; }
@@ -37,221 +23,83 @@
     .sidebar .menu li .icon { font-size: 18px; width: 24px; text-align: center; }
     .sidebar .menu-bottom { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 12px; margin-top: 12px; }
     .sidebar .menu li.logout { color: #e74c3c; }
-    .sidebar .menu li.logout:hover { background: rgba(231, 76, 60, 0.15); color: #e74c3c; }
-
     .main { margin-left: 260px; flex: 1; padding: 24px 32px; }
     .main-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
     .main-header h1 { font-size: 24px; color: #0d1b2a; }
     .main-header .badge { padding: 4px 14px; border-radius: 30px; font-size: 12px; font-weight: 600; background: #27ae60; color: white; }
-
-    .zone-selector {
-      background: white;
-      border-radius: 16px;
-      padding: 16px 20px;
-      border: 1px solid #e9ecef;
-      margin-bottom: 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
+    .zone-selector { background: white; border-radius: 16px; padding: 16px 20px; border: 1px solid #e9ecef; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
     .zone-selector .label { font-size: 14px; font-weight: 600; color: #2c3e50; }
-    .zone-selector select {
-      padding: 10px 16px;
-      border: 2px solid #e0e4e8;
-      border-radius: 12px;
-      font-size: 14px;
-      background: #fafbfc;
-      min-width: 200px;
-      cursor: pointer;
-    }
-    .zone-selector select:focus { border-color: #e67e22; outline: none; }
+    .zone-selector select { padding: 10px 16px; border: 2px solid #e0e4e8; border-radius: 12px; font-size: 14px; background: #fafbfc; min-width: 200px; cursor: pointer; }
     .zone-selector .active-zone { font-weight: 600; color: #e67e22; }
-    .zone-selector .btn-zone { 
-      background: #e67e22; 
-      color: white; 
-      border: none; 
-      padding: 8px 16px; 
-      border-radius: 30px; 
-      font-weight: 600; 
-      cursor: pointer; 
-      font-size: 14px;
-    }
-    .zone-selector .btn-zone:hover { background: #d35400; }
+    .zone-selector .btn-zone { background: #e67e22; color: white; border: none; padding: 8px 16px; border-radius: 30px; font-weight: 600; cursor: pointer; font-size: 14px; }
     .zone-selector .btn-zone-add { background: #27ae60; }
-    .zone-selector .btn-zone-add:hover { background: #1e8449; }
-
     .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
     .stat-card { background: white; padding: 16px 20px; border-radius: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); border: 1px solid #e9ecef; }
     .stat-card .label { font-size: 13px; color: #7f8c8d; }
     .stat-card .value { font-size: 26px; font-weight: 700; color: #0d1b2a; margin-top: 4px; }
     .stat-card .value.orange { color: #e67e22; }
     .stat-card .value.green { color: #27ae60; }
-    .stat-card .value.red { color: #e74c3c; }
     .stat-card .sub { font-size: 12px; color: #95a5a6; margin-top: 2px; }
-
     .balance-section { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
     .balance-card { background: white; border-radius: 16px; padding: 20px; border: 1px solid #e9ecef; }
     .balance-card .label { font-size: 13px; color: #7f8c8d; }
     .balance-card .value { font-size: 28px; font-weight: 700; color: #e67e22; }
     .balance-card .value.green { color: #27ae60; }
-    .balance-card .value.red { color: #e74c3c; }
     .balance-card .sub { font-size: 12px; color: #95a5a6; margin-top: 4px; }
     .balance-card .btn { margin-top: 12px; background: #27ae60; color: white; border: none; padding: 8px 20px; border-radius: 30px; font-weight: 600; cursor: pointer; }
-    .balance-card .btn:hover { background: #1e8449; }
     .balance-card.commission { grid-column: span 2; background: #fef9f0; border: 2px solid #f7dc6f; }
-    .balance-card.commission .value { font-size: 24px; }
-
     .table-wrap { background: white; border-radius: 16px; padding: 20px; border: 1px solid #e9ecef; margin-bottom: 24px; overflow-x: auto; }
     .table-wrap h3 { font-size: 16px; color: #0d1b2a; margin-bottom: 12px; border-left: 4px solid #e67e22; padding-left: 12px; }
     .table-wrap h4 { font-size: 14px; color: #0d1b2a; margin: 16px 0 8px 0; }
     .table-wrap table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .table-wrap th { text-align: left; padding: 10px 12px; background: #f8f9fa; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #e9ecef; }
     .table-wrap td { padding: 10px 12px; border-bottom: 1px solid #f0f2f5; }
-    .table-wrap tr:last-child td { border-bottom: none; }
     .table-wrap .status { padding: 2px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
     .table-wrap .status.active { background: #d5f5e3; color: #1a7a42; }
     .table-wrap .status.inactive { background: #fadbd8; color: #922b21; }
-    .table-wrap .status.warning { background: #fef9e7; color: #b7950b; }
-
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-weight: 600; font-size: 13px; color: #2c3e50; margin-bottom: 4px; }
-    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 14px; border: 2px solid #e0e4e8; border-radius: 12px; font-size: 14px; background: #fafbfc; transition: 0.3s; }
-    .form-group input:focus, .form-group select:focus { border-color: #e67e22; outline: none; background: white; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 14px; border: 2px solid #e0e4e8; border-radius: 12px; font-size: 14px; background: #fafbfc; }
     .form-group small { display: block; font-size: 12px; color: #7f8c8d; margin-top: 4px; }
-
-    .btn { padding: 10px 20px; border: none; border-radius: 30px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s; width: 100%; }
+    .btn { padding: 10px 20px; border: none; border-radius: 30px; font-size: 14px; font-weight: 600; cursor: pointer; width: 100%; }
     .btn-primary { background: linear-gradient(135deg, #e67e22, #d35400); color: white; }
-    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(230,126,34,0.4); }
     .btn-success { background: linear-gradient(135deg, #27ae60, #1e8449); color: white; }
-    .btn-success:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(39,174,96,0.4); }
     .btn-danger { background: linear-gradient(135deg, #e74c3c, #c0392b); color: white; }
     .btn-secondary { background: #2c3e50; color: white; }
     .btn-sm { width: auto; padding: 4px 14px; font-size: 12px; border-radius: 20px; }
     .card { background: #f8f9fa; border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; border: 1px solid #e9ecef; }
-
     .qr-display { text-align: center; padding: 20px; }
     .qr-display img { max-width: 200px; border: 1px solid #e9ecef; border-radius: 12px; padding: 10px; background: white; }
-
     .faq-item { padding: 12px 0; border-bottom: 1px solid #e9ecef; }
-    .faq-item:last-child { border-bottom: none; }
     .faq-item .question { font-weight: 600; color: #0d1b2a; }
     .faq-item .answer { color: #7f8c8d; font-size: 14px; margin-top: 4px; }
-
     .guide-step { display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid #e9ecef; align-items: flex-start; }
-    .guide-step:last-child { border-bottom: none; }
     .guide-step .number { font-size: 24px; font-weight: 700; color: #e67e22; min-width: 40px; }
-    .guide-step .content { flex: 1; }
     .guide-step .content h4 { color: #0d1b2a; margin-bottom: 4px; }
     .guide-step .content p { color: #7f8c8d; font-size: 14px; }
-
     .param-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .param-section { margin-top: 16px; padding: 16px; background: #f8f9fa; border-radius: 12px; border: 1px solid #e9ecef; }
     .param-section h4 { color: #0d1b2a; margin-bottom: 8px; }
     .param-section p { font-size: 13px; color: #7f8c8d; margin-bottom: 12px; }
     .param-checkbox { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
-
     .geo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
-
     .script-container { background: #0d1b2a; border-radius: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid #2c3e50; }
-    .script-container .script-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
-    .script-container .script-header h4 { color: #e67e22; margin: 0; }
     .script-container pre { background: #1a1a2e; color: #27ae60; padding: 16px; border-radius: 8px; font-family: 'Courier New', monospace; font-size: 12px; overflow-x: auto; max-height: 400px; overflow-y: auto; white-space: pre-wrap; word-wrap: break-word; margin: 0; }
-
     .info-box { background: #fef9f0; border-radius: 12px; padding: 16px; margin-bottom: 20px; border: 1px solid #f7dc6f; }
-    .info-box h4 { color: #0d1b2a; margin-bottom: 8px; }
-
     .guide-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
     .guide-step-card { background: white; border-radius: 12px; padding: 16px; border: 1px solid #e9ecef; text-align: center; }
-    .guide-step-card .step-number { font-size: 32px; font-weight: 700; color: #e67e22; margin-bottom: 8px; }
-    .guide-step-card h5 { color: #0d1b2a; margin-bottom: 4px; }
-    .guide-step-card p { font-size: 13px; color: #7f8c8d; }
-
-    /* ===== IMPORT PDF ===== */
-    .pdf-zone {
-      border: 2px dashed #e0e4e8;
-      border-radius: 16px;
-      padding: 30px;
-      text-align: center;
-      margin-bottom: 16px;
-      background: #fafbfc;
-    }
-    .pdf-zone .icon { font-size: 48px; }
-    .pdf-zone .title { font-size: 16px; font-weight: 600; color: #2c3e50; }
-    .pdf-zone .sub { font-size: 13px; color: #7f8c8d; }
-    .pdf-zone .dropzone {
-      border: 2px dashed #bdc3c7;
-      border-radius: 12px;
-      padding: 20px;
-      background: white;
-      margin: 12px 0;
-      cursor: pointer;
-    }
-    .pdf-zone .dropzone:hover { border-color: #e67e22; }
-    .pdf-preview {
-      display: none;
-      text-align: left;
-      background: #f8f9fa;
-      padding: 16px;
-      border-radius: 12px;
-      margin-top: 12px;
-      max-height: 200px;
-      overflow-y: auto;
-      font-family: monospace;
-      font-size: 13px;
-      border: 1px solid #e9ecef;
-    }
-    .pdf-preview .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .pdf-preview .header .count { background: #e67e22; color: white; padding: 2px 12px; border-radius: 30px; font-size: 12px; }
-    .pdf-preview .code-item { display: flex; justify-content: space-between; padding: 4px 8px; border-bottom: 1px solid #e9ecef; }
-    .pdf-preview .code-item .valid { color: #27ae60; }
-    .pdf-preview .code-item .invalid { color: #e74c3c; }
-    .pdf-info { margin-top: 12px; font-size: 12px; color: #7f8c8d; background: #fef9f0; padding: 10px; border-radius: 8px; border: 1px solid #f7dc6f; }
-
-    .stock-table td:first-child { font-weight: 600; }
-    .stock-table .count { font-size: 20px; font-weight: 700; text-align: center; }
-
-    @media (max-width: 768px) {
-      .sidebar { width: 200px; padding: 16px 12px; }
-      .main { margin-left: 200px; padding: 16px; }
-      .stats-grid { grid-template-columns: 1fr 1fr; }
-      .balance-section { grid-template-columns: 1fr; }
-      .balance-card.commission { grid-column: span 1; }
-      .zone-selector { flex-direction: column; align-items: stretch; text-align: center; }
-      .param-row { grid-template-columns: 1fr; }
-      .geo-row { grid-template-columns: 1fr; }
-      .guide-grid { grid-template-columns: 1fr; }
-      .pdf-zone { padding: 20px; }
-    }
-    @media (max-width: 480px) {
-      .sidebar { width: 100%; position: relative; height: auto; flex-direction: row; flex-wrap: wrap; padding: 12px 16px; gap: 8px; }
-      .sidebar .logo { font-size: 18px; }
-      .sidebar .user-info { display: none; }
-      .sidebar .menu { display: flex; flex-wrap: wrap; gap: 4px; }
-      .sidebar .menu li { padding: 6px 12px; font-size: 12px; }
-      .sidebar .menu-bottom { border: none; padding: 0; margin: 0; }
-      .main { margin-left: 0; padding: 16px; }
-      .stats-grid { grid-template-columns: 1fr 1fr; }
-      .zone-selector { flex-direction: column; }
-      .pdf-zone { padding: 16px; }
-      .pdf-zone .dropzone { padding: 14px; }
-      .pdf-zone .btn { width: 100%; }
-    }
+    .pdf-zone { border: 2px dashed #e0e4e8; border-radius: 16px; padding: 30px; text-align: center; margin-bottom: 16px; background: #fafbfc; }
+    .pdf-zone .dropzone { border: 2px dashed #bdc3c7; border-radius: 12px; padding: 20px; background: white; margin: 12px 0; cursor: pointer; }
+    .pdf-preview { display: none; text-align: left; background: #f8f9fa; padding: 16px; border-radius: 12px; margin-top: 12px; max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 13px; border: 1px solid #e9ecef; }
+    @media (max-width: 768px) { .sidebar { width: 200px; } .main { margin-left: 200px; padding: 16px; } .stats-grid { grid-template-columns: 1fr 1fr; } .balance-section { grid-template-columns: 1fr; } .balance-card.commission { grid-column: span 1; } .param-row { grid-template-columns: 1fr; } .guide-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { .sidebar { width: 100%; position: relative; height: auto; flex-direction: row; flex-wrap: wrap; } .sidebar .user-info { display: none; } .main { margin-left: 0; } .stats-grid { grid-template-columns: 1fr 1fr; } }
   </style>
 </head>
 <body>
-
 <div class="app">
-
-  <!-- ===== SIDEBAR ===== -->
   <div class="sidebar">
     <div class="logo">🛜 Auto<span>Ticket</span></div>
-    <div class="user-info">
-      <span class="avatar">👤</span>
-      <div class="name" id="sidebar-name">__________</div>
-      <div class="email" id="sidebar-email">__________</div>
-    </div>
+    <div class="user-info"><span class="avatar">👤</span><div class="name" id="sidebar-name">__________</div><div class="email" id="sidebar-email">__________</div></div>
     <ul class="menu">
       <li class="active" onclick="showTab('overview')"><span class="icon">📊</span> Vue d'ensemble</li>
       <li onclick="showTab('affiche-qr')"><span class="icon">🖼️</span> Mon affiche QR</li>
@@ -264,151 +112,45 @@
       <li onclick="showTab('parametres')"><span class="icon">⚙️</span> Paramètres</li>
       <li onclick="showTab('mikrotik-config')"><span class="icon">🛜</span> Configuration MikroTik</li>
       <li onclick="window.location.href='admin.html'"><span class="icon">👑</span> Admin</li>
-      <li class="menu-bottom">
-        <li onclick="window.location.href='abonnement.html'"><span class="icon">📋</span> Abonnement</li>
-        <li class="logout" onclick="logout()"><span class="icon">🚪</span> Déconnexion</li>
-      </li>
+      <li class="menu-bottom"><li onclick="window.location.href='abonnement.html'"><span class="icon">📋</span> Abonnement</li><li class="logout" onclick="logout()"><span class="icon">🚪</span> Déconnexion</li></li>
     </ul>
   </div>
-
-  <!-- ===== MAIN ===== -->
   <div class="main">
-
-    <div class="main-header">
-      <h1 id="page-title">📊 Vue d'ensemble</h1>
-      <span class="badge" id="status-badge">✅ Abonnement actif</span>
-    </div>
-
-    <!-- ===== ZONE SELECTOR ===== -->
+    <div class="main-header"><h1 id="page-title">📊 Vue d'ensemble</h1><span class="badge" id="status-badge">✅ Abonnement actif</span></div>
     <div class="zone-selector" id="zone-selector">
-      <div>
-        <span class="label">📍 Zone WiFi active</span>
-        <span class="active-zone" id="active-zone-name">Chargement...</span>
-      </div>
+      <div><span class="label">📍 Zone WiFi active</span><span class="active-zone" id="active-zone-name">Chargement...</span></div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-        <select id="zone-select" onchange="changeZone()">
-          <option value="">Chargement...</option>
-        </select>
+        <select id="zone-select" onchange="changeZone()"><option value="">Chargement...</option></select>
         <button class="btn-zone" onclick="refreshZone()">🔄</button>
         <button class="btn-zone btn-zone-add" onclick="addZone()">➕ Ajouter</button>
       </div>
     </div>
-
-    <!-- ===== STATS ===== -->
     <div class="stats-grid" id="stats-grid">
       <div class="stat-card"><div class="label">💰 Solde global</div><div class="value orange" id="stat-balance">0 FCFA</div><div class="sub">Disponible</div></div>
       <div class="stat-card"><div class="label">🎫 Tickets disponibles</div><div class="value" id="stat-tickets">0</div><div class="sub">Pour cette zone</div></div>
       <div class="stat-card"><div class="label">📦 Forfaits actifs</div><div class="value green" id="stat-products">0</div><div class="sub">Disponibles</div></div>
       <div class="stat-card"><div class="label">📈 Revenus totaux</div><div class="value" id="stat-revenue">0 FCFA</div><div class="sub">Depuis le début</div></div>
     </div>
-
-    <!-- ===== BALANCE ===== -->
     <div class="balance-section">
-      <div class="balance-card">
-        <div class="label">💰 Solde global</div>
-        <div class="value" id="balance-display">0 FCFA</div>
-        <div class="sub">Total disponible</div>
-        <button class="btn" onclick="showTab('retrait')">📤 Demander un retrait</button>
-      </div>
-      <div class="balance-card">
-        <div class="label">📊 Mon abonnement</div>
-        <div class="value green" id="sub-status-text">✅ Actif</div>
-        <div class="sub" id="sub-days-text">Prochain renouvellement : --</div>
-        <button class="btn" style="background:#2c3e50;" onclick="window.location.href='abonnement.html'">🔄 Gérer</button>
-      </div>
-      <div class="balance-card commission">
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          <div>
-            <div class="label">💰 Commission AutoTicket (5%)</div>
-            <div class="value" id="total-commission" style="font-size:24px;">0 FCFA</div>
-            <div class="sub">Total prélevé</div>
-          </div>
-          <div style="text-align:right;">
-            <div class="label">📊 Retraits</div>
-            <div style="font-size:24px;font-weight:700;color:#1a1a2e;" id="withdrawal-count">0</div>
-          </div>
-        </div>
-        <div style="font-size:12px;color:#7f8c8d;">⚡ 5% de commission sur chaque retrait</div>
-      </div>
+      <div class="balance-card"><div class="label">💰 Solde global</div><div class="value" id="balance-display">0 FCFA</div><div class="sub">Total disponible</div><button class="btn" onclick="showTab('retrait')">📤 Demander un retrait</button></div>
+      <div class="balance-card"><div class="label">📊 Mon abonnement</div><div class="value green" id="sub-status-text">✅ Actif</div><div class="sub" id="sub-days-text">Prochain renouvellement : --</div><button class="btn" style="background:#2c3e50;" onclick="window.location.href='abonnement.html'">🔄 Gérer</button></div>
+      <div class="balance-card commission"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;"><div><div class="label">💰 Commission AutoTicket (5%)</div><div class="value" id="total-commission" style="font-size:24px;">0 FCFA</div><div class="sub">Total prélevé</div></div><div style="text-align:right;"><div class="label">📊 Retraits</div><div style="font-size:24px;font-weight:700;color:#1a1a2e;" id="withdrawal-count">0</div></div></div><div style="font-size:12px;color:#7f8c8d;">⚡ 5% de commission sur chaque retrait</div></div>
     </div>
-
-    <!-- ===== TAB - VUE D'ENSEMBLE ===== -->
-    <div class="table-wrap" id="tab-overview">
-      <h3>📋 Forfaits actifs</h3>
-      <div id="products-table-container"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun forfait</p></div>
-    </div>
-
-    <!-- ===== TAB - AFFICHE QR ===== -->
+    <div class="table-wrap" id="tab-overview"><h3>📋 Forfaits actifs</h3><div id="products-table-container"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun forfait</p></div></div>
     <div class="table-wrap" id="tab-affiche-qr" style="display:none;">
       <h3>🖼️ Mon affiche QR</h3>
       <p style="color:#7f8c8d;font-size:14px;margin-bottom:12px;">Téléchargez ou imprimez cette affiche pour que vos clients puissent scanner le QR code et acheter un ticket.</p>
       <div class="qr-display">
-        <img src="https://api.qrserver.com/v1/create-qr-code/?data=https://autoticket-pi.vercel.app/achat.html&size=200x200" alt="QR Code">
-        <p style="margin-top:8px;font-size:13px;color:#7f8c8d;">Scannez pour acheter un ticket</p>
+        <img id="qr-img" src="" alt="QR Code">
+        <p id="qr-link-text" style="margin-top:8px;font-size:13px;color:#7f8c8d;word-break:break-all;">Choisis une zone pour générer le QR</p>
         <button class="btn btn-primary" style="max-width:200px;margin:12px auto;" onclick="window.print()">🖨️ Imprimer</button>
       </div>
     </div>
-
-    <!-- ===== TAB - GUIDE ===== -->
-    <div class="table-wrap" id="tab-guide" style="display:none;">
-      <h3>📖 Guide de démarrage</h3>
-      <div class="guide-step">
-        <div class="number">1</div>
-        <div class="content">
-          <h4>Créez votre compte</h4>
-          <p>Inscrivez-vous sur AutoTicket avec votre numéro Mobile Money.</p>
-        </div>
-      </div>
-      <div class="guide-step">
-        <div class="number">2</div>
-        <div class="content">
-          <h4>Configurez votre zone WiFi</h4>
-          <p>Ajoutez votre routeur MikroTik et vos forfaits (24h, 7 jours, etc.).</p>
-        </div>
-      </div>
-      <div class="guide-step">
-        <div class="number">3</div>
-        <div class="content">
-          <h4>Importez vos tickets</h4>
-          <p>Importez un fichier PDF de tickets ou ajoutez-les manuellement.</p>
-        </div>
-      </div>
-      <div class="guide-step">
-        <div class="number">4</div>
-        <div class="content">
-          <h4>Partagez votre lien d'achat</h4>
-          <p>Partagez le lien de votre boutique avec vos clients.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- ===== TAB - FAQ ===== -->
-    <div class="table-wrap" id="tab-faq" style="display:none;">
-      <h3>❓ FAQ & aide</h3>
-      <div class="faq-item">
-        <div class="question">Comment acheter un ticket ?</div>
-        <div class="answer">Cliquez sur "Acheter", choisissez votre forfait, entrez votre numéro Mobile Money et confirmez le paiement.</div>
-      </div>
-      <div class="faq-item">
-        <div class="question">Comment utiliser mon ticket ?</div>
-        <div class="answer">Saisissez le code reçu sur le portail captif du WiFi ou connectez-vous au réseau avec le code.</div>
-      </div>
-      <div class="faq-item">
-        <div class="question">Que faire en cas de problème ?</div>
-        <div class="answer">Contactez le support via le formulaire de contact ou par email à support@autoticket.com</div>
-      </div>
-    </div>
-
-    <!-- ===== TAB - VENTES ===== -->
-    <div class="table-wrap" id="tab-ventes" style="display:none;">
-      <h3>📈 Historique des ventes</h3>
-      <div id="ventes-list"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucune vente</p></div>
-    </div>
-
-    <!-- ===== TAB - FORFAITS ===== -->
+    <div class="table-wrap" id="tab-guide" style="display:none;"><h3>📖 Guide de démarrage</h3><div class="guide-step"><div class="number">1</div><div class="content"><h4>Créez votre compte</h4><p>Inscrivez-vous sur AutoTicket avec votre numéro Mobile Money.</p></div></div><div class="guide-step"><div class="number">2</div><div class="content"><h4>Configurez votre zone WiFi</h4><p>Ajoutez votre routeur MikroTik et vos forfaits (24h, 7 jours, etc.).</p></div></div><div class="guide-step"><div class="number">3</div><div class="content"><h4>Importez vos tickets</h4><p>Importez un fichier PDF de tickets ou ajoutez-les manuellement.</p></div></div><div class="guide-step"><div class="number">4</div><div class="content"><h4>Partagez votre lien d'achat</h4><p>Partagez le lien de votre boutique avec vos clients.</p></div></div></div>
+    <div class="table-wrap" id="tab-faq" style="display:none;"><h3>❓ FAQ & aide</h3><div class="faq-item"><div class="question">Comment acheter un ticket ?</div><div class="answer">Cliquez sur "Acheter", choisissez votre forfait, entrez votre numéro Mobile Money et confirmez le paiement.</div></div><div class="faq-item"><div class="question">Comment utiliser mon ticket ?</div><div class="answer">Saisissez le code reçu sur le portail captif du WiFi.</div></div><div class="faq-item"><div class="question">Que faire en cas de problème ?</div><div class="answer">Contactez le support via support@autoticket.com</div></div></div>
+    <div class="table-wrap" id="tab-ventes" style="display:none;"><h3>📈 Historique des ventes</h3><div id="ventes-list"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucune vente</p></div></div>
     <div class="table-wrap" id="tab-forfaits" style="display:none;">
-      <h3>📦 Gérer mes forfaits</h3>
-      <div id="products-list"></div>
+      <h3>📦 Gérer mes forfaits</h3><div id="products-list"></div>
       <h4>➕ Ajouter un forfait</h4>
       <div class="form-group"><label>Zone WiFi</label><select id="product-zone"><option value="">Sélectionner une zone</option></select></div>
       <div class="form-group"><label>Nom</label><input type="text" id="product-name" placeholder="24h, 12h..."></div>
@@ -416,977 +158,142 @@
       <div class="form-group"><label>Durée</label><input type="text" id="product-duration" placeholder="24 heures..."></div>
       <button class="btn btn-primary" id="add-product-btn">➕ Ajouter</button>
     </div>
-
-    <!-- ===== TAB - TICKETS (AVEC IMPORT PDF) ===== -->
     <div class="table-wrap" id="tab-tickets" style="display:none;">
       <h3>🎫 Importer des tickets</h3>
-
-      <!-- ===== ZONE DE DÉPÔT PDF ===== -->
-      <div class="pdf-zone">
-        <div class="icon">📄</div>
-        <div class="title">Importez votre PDF MikroTik / Mikhmon</div>
-        <div class="sub">Glissez le fichier exporté ou sélectionnez-le</div>
-
-        <div class="dropzone" id="dropzone">
-          <input type="file" id="pdf-file-input" accept=".pdf" style="display: none;">
-          <span style="color: #7f8c8d; font-size: 14px;">📂 Cliquez pour sélectionner un fichier PDF</span>
-        </div>
-
-        <div class="pdf-preview" id="pdf-preview">
-          <div class="header">
-            <span style="font-weight: 600; color: #27ae60;">✅ Codes détectés</span>
-            <span class="count" id="codes-count">0</span>
-          </div>
-          <div id="codes-list"></div>
-        </div>
-
-        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 12px; flex-wrap: wrap;">
-          <button class="btn btn-secondary" id="preview-pdf-btn" style="width: auto; padding: 8px 24px; font-size: 14px;">👁️ Prévisualiser</button>
-          <button class="btn btn-success" id="import-pdf-btn" style="width: auto; padding: 8px 24px; font-size: 14px;">📥 Importer PDF</button>
-          <button class="btn btn-secondary" id="clear-pdf-btn" style="width: auto; padding: 8px 24px; font-size: 14px; background: #e74c3c;">🗑️ Effacer</button>
-        </div>
-
-        <div class="pdf-info">
-          ⚡ Petit lot de test recommandé avant l'importation complète.
-        </div>
+      <div class="pdf-zone"><div class="icon">📄</div><div class="title">Importez votre PDF MikroTik / Mikhmon</div><div class="sub">Glissez le fichier exporté ou sélectionnez-le</div>
+        <div class="dropzone" id="dropzone"><input type="file" id="pdf-file-input" accept=".pdf" style="display: none;"><span style="color: #7f8c8d; font-size: 14px;">📂 Cliquez pour sélectionner un fichier PDF</span></div>
+        <div class="pdf-preview" id="pdf-preview"><div class="header"><span style="font-weight: 600; color: #27ae60;">✅ Codes détectés</span><span class="count" id="codes-count">0</span></div><div id="codes-list"></div></div>
+        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 12px; flex-wrap: wrap;"><button class="btn btn-secondary" id="preview-pdf-btn" style="width: auto;">👁️ Prévisualiser</button><button class="btn btn-success" id="import-pdf-btn" style="width: auto;">📥 Importer PDF</button><button class="btn btn-secondary" id="clear-pdf-btn" style="width: auto; background: #e74c3c;">🗑️ Effacer</button></div>
+        <div style="margin-top:12px;font-size:12px;color:#7f8c8d;background:#fef9f0;padding:10px;border-radius:8px;">⚡ Petit lot de test recommandé avant l'importation complète.</div>
       </div>
-
-      <!-- ===== SÉLECTION DU FORFAIT ET DE LA ZONE ===== -->
-      <div style="margin-top: 12px;">
-        <div class="form-group">
-          <label>Zone associée</label>
-          <select id="ticket-zone-select" style="width:100%;padding:10px;border:2px solid #e0e4e8;border-radius:12px;font-size:14px;background:#fafbfc;">
-            <option value="">Sélectionner une zone</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Forfait associé</label>
-          <select id="ticket-product-select" style="width:100%;padding:10px;border:2px solid #e0e4e8;border-radius:12px;font-size:14px;background:#fafbfc;">
-            <option value="">Sélectionner un forfait</option>
-          </select>
-        </div>
-      </div>
-
-      <hr style="margin:16px 0;border:none;border-top:1px solid #e9ecef;">
-      <h4>📋 Tickets disponibles</h4>
-      <div id="tickets-list" style="max-height:200px;overflow-y:auto;background:#f8f9fa;border-radius:10px;padding:8px;">
-        <p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket</p>
-      </div>
+      <div style="margin-top: 12px;"><div class="form-group"><label>Zone associée</label><select id="ticket-zone-select"><option value="">Sélectionner une zone</option></select></div><div class="form-group"><label>Forfait associé</label><select id="ticket-product-select"><option value="">Sélectionner un forfait</option></select></div></div>
+      <hr style="margin:16px 0;border:none;border-top:1px solid #e9ecef;"><h4>📋 Tickets disponibles</h4><div id="tickets-list" style="max-height:200px;overflow-y:auto;background:#f8f9fa;border-radius:10px;padding:8px;"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket</p></div>
     </div>
-
-    <!-- ===== TAB - RETRAIT ===== -->
-    <div class="table-wrap" id="tab-retrait" style="display:none;">
-      <h3>💰 Retirer mes fonds</h3>
-      <p style="color:#7f8c8d;font-size:13px;margin-bottom:12px;">Commission de 5% prélevée.</p>
-      <div class="form-group"><label>Montant (FCFA)</label><input type="number" id="withdraw-amount" placeholder="1000 minimum"></div>
-      <div class="form-group"><label>Numéro Mobile Money</label><input type="tel" id="withdraw-phone" placeholder="98765432"></div>
-      <button class="btn btn-success" id="withdraw-btn">📤 Demander le retrait</button>
-    </div>
-
-    <!-- ===== TAB - PARAMÈTRES ===== -->
+    <div class="table-wrap" id="tab-retrait" style="display:none;"><h3>💰 Retirer mes fonds</h3><p style="color:#7f8c8d;font-size:13px;margin-bottom:12px;">Commission de 5% prélevée.</p><div class="form-group"><label>Montant (FCFA)</label><input type="number" id="withdraw-amount" placeholder="1000 minimum"></div><div class="form-group"><label>Numéro Mobile Money</label><input type="tel" id="withdraw-phone" placeholder="98765432"></div><button class="btn btn-success" id="withdraw-btn">📤 Demander le retrait</button></div>
     <div class="table-wrap" id="tab-parametres" style="display:none;">
       <h3>⚙️ Paramètres de la zone</h3>
-      <p style="color:#7f8c8d;font-size:14px;margin-bottom:12px;">Gérez les informations publiques et techniques de votre zone WiFi.</p>
-
-      <div class="param-row">
-        <div class="form-group"><label>Nom de la Zone</label><input type="text" id="zone-name" placeholder="ZAKOKI WIFI"></div>
-        <div class="form-group"><label>Ville</label><input type="text" id="zone-city" placeholder="MARADI"></div>
-      </div>
-
-      <div class="form-group">
-        <label>Nom du réseau Wi-Fi (SSID)</label>
-        <input type="text" id="zone-ssid" placeholder="ZAKOKI WIFI">
-        <small>C'est le nom du réseau WiFi que vos clients verront dans leurs paramètres.</small>
-      </div>
-
-      <div class="form-group">
-        <label>Lien public de votre zone</label>
-        <input type="text" id="zone-url" value="https://autoticket-pi.vercel.app/achat.html" readonly style="background:#f0f2f5;">
-        <small>Ce lien est permanent afin que vos anciens partages, affiches et QR codes restent toujours valides.</small>
-      </div>
-
-      <div class="form-group">
-        <label>DNS MikroTik</label>
-        <input type="text" id="zone-dns" placeholder="zakoki.log">
-        <small>L'URL de votre portail captif local.</small>
-      </div>
-
-      <div class="form-group">
-        <label>Format de Ticket</label>
-        <select id="zone-format">
-          <option value="code">Code unique</option>
-          <option value="userpass">Utilisateur / Mot de passe</option>
-          <option value="both">Les deux</option>
-        </select>
-      </div>
-
-      <div class="param-section">
-        <h4>📍 Localisation géographique</h4>
-        <p>Une seule action suffit pour enregistrer la position de cette zone et autoriser sa publication sur la carte AutoTicket.</p>
-
-        <div class="geo-row">
-          <div class="form-group"><label>Latitude</label><input type="text" id="zone-lat" placeholder="13.491819"></div>
-          <div class="form-group"><label>Longitude</label><input type="text" id="zone-lng" placeholder="7.115676"></div>
-        </div>
-
-        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
-          <button class="btn btn-primary" onclick="getLocation()" style="width:auto;padding:8px 24px;">📍 Acquérir la position</button>
-          <label class="param-checkbox">
-            <input type="checkbox" id="zone-publish"> Publier sur la carte
-          </label>
-        </div>
-
-        <p style="font-size:12px;color:#7f8c8d;margin-top:8px;">Cette zone est prête à apparaître sur la carte AutoTicket.</p>
-      </div>
-
+      <div class="param-row"><div class="form-group"><label>Nom de la Zone</label><input type="text" id="zone-name" placeholder="ZAKOKI WIFI"></div><div class="form-group"><label>Ville</label><input type="text" id="zone-city" placeholder="MARADI"></div></div>
+      <div class="form-group"><label>Nom du réseau Wi-Fi (SSID)</label><input type="text" id="zone-ssid" placeholder="ZAKOKI WIFI"></div>
+      <div class="form-group"><label>Lien public de votre zone</label><input type="text" id="zone-url" value="" readonly style="background:#f0f2f5;"><small>Ce lien est permanent afin que vos anciens partages, affiches et QR codes restent toujours valides.</small></div>
+      <div class="form-group"><label>DNS MikroTik</label><input type="text" id="zone-dns" placeholder="zakoki.log"></div>
+      <div class="form-group"><label>Format de Ticket</label><select id="zone-format"><option value="code">Code unique</option><option value="userpass">Utilisateur / Mot de passe</option><option value="both">Les deux</option></select></div>
+      <div class="param-section"><h4>📍 Localisation géographique</h4><div class="geo-row"><div class="form-group"><label>Latitude</label><input type="text" id="zone-lat" placeholder="13.491819"></div><div class="form-group"><label>Longitude</label><input type="text" id="zone-lng" placeholder="7.115676"></div></div><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;"><button class="btn btn-primary" onclick="getLocation()" style="width:auto;padding:8px 24px;">📍 Acquérir la position</button><label class="param-checkbox"><input type="checkbox" id="zone-publish"> Publier sur la carte</label></div></div>
       <button class="btn btn-primary" onclick="saveZoneSettings()" style="margin-top:16px;">💾 Enregistrer les modifications</button>
     </div>
-
-    <!-- ===== TAB - CONFIGURATION MIKROTIK ===== -->
     <div class="table-wrap" id="tab-mikrotik-config" style="display:none;">
       <h3>🛜 Configuration MikroTik (Walled Garden)</h3>
-      
-      <p style="color:#7f8c8d;font-size:14px;margin-bottom:16px;">
-        Autorisez l'accès gratuit à AutoTicket pour permettre à vos clients d'acheter des forfaits même sans connexion active.
-      </p>
-
-      <div style="background:#f8f9fa;border-radius:12px;padding:16px;margin-bottom:20px;border-left:4px solid #e67e22;">
-        <h4 style="color:#0d1b2a;margin-bottom:8px;">🔍 Qu'est-ce que le Walled Garden ?</h4>
-        <p style="font-size:14px;color:#7f8c8d;">
-          Cette configuration permet à un utilisateur connecté à votre WiFi (mais bloqué par le portail captif) d'accéder uniquement à AutoTicket et à la passerelle de paiement pour payer son ticket. Une fois son paiement validé, le routeur lui redonne un accès complet à Internet.
-        </p>
-      </div>
-
-      <div style="background:#fef9f0;border-radius:12px;padding:16px;margin-bottom:20px;border:1px solid #f7dc6f;">
-        <h4 style="color:#0d1b2a;margin-bottom:8px;">🔗 Lien du portail d'achat</h4>
-        <p style="font-size:13px;color:#7f8c8d;margin-bottom:12px;">
-          Sélectionnez une zone pour obtenir son lien d'achat direct. Placez ce lien sur un bouton dans le fichier login.html de votre MikroTik.
-        </p>
-        
-        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
-          <select id="zone-link-select" style="padding:10px 16px;border:2px solid #e0e4e8;border-radius:12px;font-size:14px;background:#fafbfc;min-width:200px;">
-            <option value="">Sélectionner une zone</option>
-          </select>
-          <button class="btn btn-primary" onclick="generateZoneLink()" style="width:auto;padding:8px 24px;">🔗 Générer le lien</button>
-        </div>
-        
-        <div id="zone-link-result" style="margin-top:12px;padding:12px;background:white;border-radius:8px;border:1px solid #e9ecef;display:none;">
-          <div style="font-size:13px;color:#7f8c8d;margin-bottom:4px;">Lien direct de la zone :</div>
-          <div style="font-size:16px;font-weight:600;color:#e67e22;word-break:break-all;" id="zone-link-display"></div>
-          <button class="btn btn-sm" onclick="copyZoneLink()" style="width:auto;padding:4px 16px;background:#2c3e50;color:white;border:none;border-radius:20px;margin-top:8px;cursor:pointer;">📋 Copier</button>
-        </div>
-      </div>
-
-      <div class="script-container">
-        <div class="script-header">
-          <h4>📜 Script MikroTik - Walled Garden</h4>
-          <div style="display:flex;gap:8px;">
-            <button class="btn btn-sm" onclick="copyScript()" style="width:auto;padding:4px 16px;background:#27ae60;color:white;border:none;border-radius:20px;cursor:pointer;">📋 Copier le script</button>
-            <button class="btn btn-sm" onclick="downloadScript()" style="width:auto;padding:4px 16px;background:#3498db;color:white;border:none;border-radius:20px;cursor:pointer;">⬇️ Télécharger</button>
-          </div>
-        </div>
-        
-        <pre id="mikrotik-script">
-# =====================================================================
-# AUTOTICKET - WALLED GARDEN COMPLET
-# Version : 2026-08-24
-#
-# Autorise avant authentification HotSpot :
-# - AutoTicket
-# - iPay
-# - MyNITA
-# - Amanata
-# =====================================================================
-
-# =====================================================================
-# 1. NETTOYAGE DES REGLES IP EXISTANTES
-# =====================================================================
-
-/ip hotspot walled-garden ip remove [find where comment~"AutoTicket"]
-/ip hotspot walled-garden ip remove [find where comment~"iPay"]
-/ip hotspot walled-garden ip remove [find where comment~"MyNITA"]
-/ip hotspot walled-garden ip remove [find where comment~"Amanata"]
-
-:delay 2s
-
-# =====================================================================
-# 2. NETTOYAGE DES REGLES PAR DOMAINE
-# =====================================================================
-
-/ip hotspot walled-garden remove [find where dynamic=no and comment~"AutoTicket"]
-/ip hotspot walled-garden remove [find where dynamic=no and comment~"iPay"]
-/ip hotspot walled-garden remove [find where dynamic=no and comment~"MyNITA"]
-/ip hotspot walled-garden remove [find where dynamic=no and comment~"Amanata"]
-
-# =====================================================================
-# 3. AUTOTICKET - DOMAINES
-# =====================================================================
-
-/ip hotspot walled-garden add dst-host="autoticket-pi.vercel.app" action=allow comment="AutoTicket Principal"
+      <p style="color:#7f8c8d;font-size:14px;margin-bottom:16px;">Autorisez l'accès gratuit à AutoTicket pour permettre à vos clients d'acheter des forfaits même sans connexion active.</p>
+      <div style="background:#fef9f0;border-radius:12px;padding:16px;margin-bottom:20px;border:1px solid #f7dc6f;"><h4>🔗 Lien du portail d'achat</h4><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;"><select id="zone-link-select" style="padding:10px 16px;border:2px solid #e0e4e8;border-radius:12px;font-size:14px;background:#fafbfc;min-width:200px;"><option value="">Sélectionner une zone</option></select><button class="btn btn-primary" onclick="generateZoneLink()" style="width:auto;padding:8px 24px;">🔗 Générer le lien</button></div><div id="zone-link-result" style="margin-top:12px;padding:12px;background:white;border-radius:8px;border:1px solid #e9ecef;display:none;"><div style="font-size:13px;color:#7f8c8d;">Lien direct de la zone :</div><div style="font-size:16px;font-weight:600;color:#e67e22;word-break:break-all;" id="zone-link-display"></div><button class="btn btn-sm" onclick="copyZoneLink()" style="width:auto;background:#2c3e50;color:white;">📋 Copier</button></div></div>
+      <div class="script-container"><div style="display:flex;justify-content:space-between;"><h4 style="color:#e67e22;">📜 Script MikroTik - Walled Garden</h4><div style="display:flex;gap:8px;"><button class="btn btn-sm" onclick="copyScript()" style="width:auto;background:#27ae60;color:white;">📋 Copier</button><button class="btn btn-sm" onclick="downloadScript()" style="width:auto;background:#3498db;color:white;">⬇️ Télécharger</button></div></div><pre id="mikrotik-script">/ip hotspot walled-garden add dst-host="autoticket-pi.vercel.app" action=allow comment="AutoTicket Principal"
 /ip hotspot walled-garden add dst-host="autoticket-ne.com" action=allow comment="AutoTicket Principal"
 /ip hotspot walled-garden add dst-host="*.autoticket-ne.com" action=allow comment="AutoTicket Sous-domaines"
-
-# =====================================================================
-# 4. AUTOTICKET - BACKEND (Render)
-# =====================================================================
-
 /ip hotspot walled-garden add dst-host="autoticket-backend-ktsj.onrender.com" action=allow comment="AutoTicket Backend"
-
-# =====================================================================
-# 5. IPAY - DOMAINES PRINCIPAUX
-# =====================================================================
-
 /ip hotspot walled-garden add dst-host="i-pay.money" action=allow comment="iPay Principal"
 /ip hotspot walled-garden add dst-host="*.i-pay.money" action=allow comment="iPay Sous-domaines"
-
-# =====================================================================
-# 6. IPAY - SERVEUR PRINCIPAL
-# =====================================================================
-
-/ip hotspot walled-garden ip add dst-address=34.204.115.196/32 protocol=tcp dst-port=80 action=accept comment="iPay HTTP"
-/ip hotspot walled-garden ip add dst-address=34.204.115.196/32 protocol=tcp dst-port=443 action=accept comment="iPay HTTPS"
-
-# =====================================================================
-# 7. MYNITA - API DE VALIDATION
-# =====================================================================
-
 /ip hotspot walled-garden add dst-host="api.nitacashhub.com" action=allow comment="MyNITA API"
-
-# =====================================================================
-# 8. AMANATA - DOMAINE PRINCIPAL
-# =====================================================================
-
 /ip hotspot walled-garden add dst-host="amana-ta.com" action=allow comment="Amanata Principal"
-/ip hotspot walled-garden add dst-host="*.amana-ta.com" action=allow comment="Amanata Sous-domaines"
-
-# =====================================================================
-# 9. AMANATA - SERVICES FIREBASE
-# =====================================================================
-
-/ip hotspot walled-garden add dst-host="securetoken.googleapis.com" action=allow comment="Amanata Firebase Auth"
-/ip hotspot walled-garden add dst-host="firestore.googleapis.com" action=allow comment="Amanata Firestore"
-/ip hotspot walled-garden add dst-host="firebaseremoteconfig.googleapis.com" action=allow comment="Amanata Firebase Config"
-
-# =====================================================================
-# CONFIGURATION TERMINEE
-# =====================================================================
-
-:put "✅ AutoTicket Walled Garden installe avec succes."
-:put "✅ Services autorises : AutoTicket, iPay, MyNITA et Amanata."
-        </pre>
-      </div>
-
-      <div style="background:#f8f9fa;border-radius:12px;padding:20px;border:1px solid #e9ecef;">
-        <h4 style="color:#0d1b2a;margin-bottom:12px;">📖 Comment appliquer ce script</h4>
-        
-        <div class="guide-grid">
-          <div class="guide-step-card">
-            <div class="step-number">1</div>
-            <h5>📥 WinBox</h5>
-            <p>Connectez-vous à votre routeur MikroTik à l'aide de l'outil WinBox.</p>
-          </div>
-          
-          <div class="guide-step-card">
-            <div class="step-number">2</div>
-            <h5>💻 Nouveau Terminal</h5>
-            <p>Dans le menu, cliquez sur <strong>New Terminal</strong> pour ouvrir la console.</p>
-          </div>
-          
-          <div class="guide-step-card">
-            <div class="step-number">3</div>
-            <h5>📋 Coller & Valider</h5>
-            <p>Collez le script dans le terminal et appuyez sur <strong>Entrée</strong>.</p>
-          </div>
-        </div>
-      </div>
+:put "✅ AutoTicket Walled Garden installe avec succes."</pre></div>
     </div>
-
   </div>
 </div>
-
-<!-- ========== JAVASCRIPT ========== -->
 <script>
-  // =============================================
-  // CONFIGURATION
-  // =============================================
   const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
-  const USER_ID = localStorage.getItem('userId') || '6a7bb70e141903b3a25d9366';
+  // CORRECTION 1 : plus de faux userId en dur. Si pas de userId, on renvoie à l'inscription
+  const USER_ID = localStorage.getItem('userId');
+  if (!USER_ID) { window.location.href = 'register.html'; }
   let activeZoneId = localStorage.getItem('activeZoneId') || '';
-
-  function formatPrice(amount) { return amount.toLocaleString() + ' FCFA'; }
-
+  function formatPrice(amount) { return Number(amount || 0).toLocaleString() + ' FCFA'; }
   async function apiCall(endpoint, method, data) {
     try {
       const options = { method: method || 'GET', headers: { 'Content-Type': 'application/json' } };
       if (data) options.body = JSON.stringify(data);
       const response = await fetch(API_URL + endpoint, options);
-      if (!response.ok) throw new Error(`Erreur ${response.status}`);
+      if (!response.ok) throw new Error('Erreur ' + response.status);
       return await response.json();
-    } catch (error) {
-      console.error('API Error:', error);
-      throw error;
-    }
+    } catch (error) { console.error('API Error:', error); throw error; }
   }
-
-  // =============================================
-  // ZONES
-  // =============================================
+  // CORRECTION 2 : QR + lien toujours avec ?zone=
+  function getZoneLink(zoneId) { return 'https://autoticket-pi.vercel.app/achat.html?zone=' + zoneId; }
+  function updateQR() {
+    const img = document.getElementById('qr-img');
+    const txt = document.getElementById('qr-link-text');
+    const urlInput = document.getElementById('zone-url');
+    if (!activeZoneId) { if (txt) txt.textContent = 'Choisis une zone pour générer le QR'; return; }
+    const link = getZoneLink(activeZoneId);
+    if (img) img.src = 'https://api.qrserver.com/v1/create-qr-code/?data=' + encodeURIComponent(link) + '&size=200x200';
+    if (txt) txt.textContent = link;
+    if (urlInput) urlInput.value = link;
+  }
   async function loadZones() {
     try {
-      const result = await apiCall(`/mikrotik/zones/${USER_ID}`, 'GET');
+      const result = await apiCall('/mikrotik/zones/' + USER_ID, 'GET');
       if (!result.success || !result.zones) return [];
-      
       const zones = result.zones;
       const select = document.getElementById('zone-select');
       select.innerHTML = '<option value="">Sélectionner une zone</option>';
-      
-      zones.forEach(zone => {
-        const opt = document.createElement('option');
-        opt.value = zone._id;
-        opt.textContent = `${zone.nom} - ${zone.location || 'N/A'}`;
-        if (zone._id === activeZoneId) opt.selected = true;
-        select.appendChild(opt);
-      });
-
-      // Remplir aussi le sélecteur de zone du formulaire "Ajouter un forfait"
+      zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zone.nom + ' - ' + (zone.location || 'N/A'); if (zone._id === activeZoneId) opt.selected = true; select.appendChild(opt); });
       const productZoneSelect = document.getElementById('product-zone');
-      if (productZoneSelect) {
-        productZoneSelect.innerHTML = '<option value="">Sélectionner une zone</option>';
-        zones.forEach(zone => {
-          const opt = document.createElement('option');
-          opt.value = zone._id;
-          opt.textContent = `${zone.nom} - ${zone.location || 'N/A'}`;
-          productZoneSelect.appendChild(opt);
-        });
-      }
-
+      if (productZoneSelect) { productZoneSelect.innerHTML = '<option value="">Sélectionner une zone</option>'; zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zone.nom + ' - ' + (zone.location || 'N/A'); if (zone._id === activeZoneId) opt.selected = true; productZoneSelect.appendChild(opt); }); }
       if (activeZoneId) {
         const activeZone = zones.find(z => z._id === activeZoneId);
-        document.getElementById('active-zone-name').textContent = activeZone ? activeZone.nom : 'Aucune';
-      } else if (zones.length > 0) {
-        activeZoneId = zones[0]._id;
-        localStorage.setItem('activeZoneId', activeZoneId);
-        document.getElementById('active-zone-name').textContent = zones[0].nom;
-        select.value = zones[0]._id;
-      }
-      
+        if (!activeZone) { activeZoneId = zones[0] ? zones[0]._id : ''; localStorage.setItem('activeZoneId', activeZoneId); }
+        document.getElementById('active-zone-name').textContent = activeZone ? activeZone.nom : (zones[0] ? zones[0].nom : 'Aucune');
+      } else if (zones.length > 0) { activeZoneId = zones[0]._id; localStorage.setItem('activeZoneId', activeZoneId); document.getElementById('active-zone-name').textContent = zones[0].nom; select.value = zones[0]._id; }
+      updateQR();
       return zones;
-    } catch (error) {
-      console.error('Erreur chargement zones:', error);
-      document.getElementById('active-zone-name').textContent = '⚠️ Erreur';
-      return [];
-    }
+    } catch (error) { console.error('Erreur chargement zones:', error); document.getElementById('active-zone-name').textContent = '⚠️ Erreur'; return []; }
   }
-
-  function changeZone() {
-    const select = document.getElementById('zone-select');
-    activeZoneId = select.value;
-    localStorage.setItem('activeZoneId', activeZoneId);
-    const selectedText = select.options[select.selectedIndex]?.text || 'Aucune';
-    document.getElementById('active-zone-name').textContent = selectedText.split(' - ')[0] || 'Aucune';
-    loadTickets();
-    loadStats();
-    loadProducts();
-    loadZoneSettings();
-  }
-
-  function refreshZone() {
-    loadZones().then(() => {
-      if (activeZoneId) {
-        const select = document.getElementById('zone-select');
-        select.value = activeZoneId;
-        const text = select.options[select.selectedIndex]?.text || 'Aucune';
-        document.getElementById('active-zone-name').textContent = text.split(' - ')[0] || 'Aucune';
-      }
-      loadTickets();
-      loadStats();
-      loadProducts();
-      loadZoneSettings();
-    });
-  }
-
+  function changeZone() { const select = document.getElementById('zone-select'); activeZoneId = select.value; localStorage.setItem('activeZoneId', activeZoneId); const selectedText = select.options[select.selectedIndex]?.text || 'Aucune'; document.getElementById('active-zone-name').textContent = selectedText.split(' - ')[0] || 'Aucune'; const pz = document.getElementById('product-zone'); if (pz) pz.value = activeZoneId; updateQR(); loadTickets(); loadStats(); loadProducts(); loadZoneSettings(); }
+  function refreshZone() { loadZones().then(() => { if (activeZoneId) { const select = document.getElementById('zone-select'); select.value = activeZoneId; const text = select.options[select.selectedIndex]?.text || 'Aucune'; document.getElementById('active-zone-name').textContent = text.split(' - ')[0] || 'Aucune'; } updateQR(); loadTickets(); loadStats(); loadProducts(); loadZoneSettings(); }); }
   function addZone() {
-    const nom = prompt("Nom de la nouvelle zone :");
-    if (!nom) return;
-    const ip = prompt("Adresse IP du routeur :");
-    if (!ip) return;
-    const username = prompt("Utilisateur MikroTik :");
-    if (!username) return;
-    const password = prompt("Mot de passe MikroTik :");
-    if (!password) return;
+    const nom = prompt("Nom de la nouvelle zone :"); if (!nom) return;
+    const ip = prompt("Adresse IP du routeur :"); if (!ip) return;
+    const username = prompt("Utilisateur MikroTik :"); if (!username) return;
+    const password = prompt("Mot de passe MikroTik :"); if (!password) return;
     const location = prompt("Emplacement :") || 'Niger';
-    
-    apiCall('/mikrotik/zones', 'POST', {
-      ownerId: USER_ID,
-      nom: nom,
-      ip: ip,
-      port: 8728,
-      username: username,
-      passwordEncrypt: password,
-      location: location,
-      ssid: nom
-    }).then(result => {
-      if (result.success) {
-        alert("✅ Zone ajoutée !");
-        refreshZone();
-      } else {
-        alert("❌ Erreur: " + result.message);
-      }
-    }).catch(err => alert("Erreur: " + err.message));
+    apiCall('/mikrotik/zones', 'POST', { ownerId: USER_ID, nom: nom, ip: ip, port: 8728, username: username, passwordEncrypt: password, location: location, ssid: nom }).then(result => { if (result.success) { alert("✅ Zone ajoutée !"); refreshZone(); } else { alert("❌ Erreur: " + result.message); } }).catch(err => alert("Erreur: " + err.message));
   }
-
-  // =============================================
-  // CHARGER LES PARAMÈTRES DE LA ZONE
-  // =============================================
   async function loadZoneSettings() {
     if (!activeZoneId) return;
-    try {
-      const result = await apiCall(`/mikrotik/zone/${activeZoneId}`, 'GET');
-      if (!result.success || !result.zone) return;
-      
-      const zone = result.zone;
-      document.getElementById('zone-name').value = zone.nom || '';
-      document.getElementById('zone-city').value = zone.location || '';
-      document.getElementById('zone-ssid').value = zone.ssid || '';
-      document.getElementById('zone-dns').value = zone.config?.dns || '';
-      document.getElementById('zone-format').value = zone.config?.ticketFormat || 'code';
-      document.getElementById('zone-lat').value = zone.gps?.lat || '';
-      document.getElementById('zone-lng').value = zone.gps?.lng || '';
-      document.getElementById('zone-publish').checked = zone.isPublished || false;
-    } catch (error) {
-      console.error('Erreur chargement paramètres:', error);
-    }
+    try { const result = await apiCall('/mikrotik/zone/' + activeZoneId, 'GET'); if (!result.success || !result.zone) return; const zone = result.zone; document.getElementById('zone-name').value = zone.nom || ''; document.getElementById('zone-city').value = zone.location || ''; document.getElementById('zone-ssid').value = zone.ssid || ''; document.getElementById('zone-dns').value = zone.config?.dns || ''; document.getElementById('zone-format').value = zone.config?.ticketFormat || 'code'; document.getElementById('zone-lat').value = zone.gps?.lat || ''; document.getElementById('zone-lng').value = zone.gps?.lng || ''; document.getElementById('zone-publish').checked = zone.isPublished || false; updateQR(); } catch (error) { console.error('Erreur chargement paramètres:', error); }
   }
-
   async function saveZoneSettings() {
-    const name = document.getElementById('zone-name').value.trim();
-    const city = document.getElementById('zone-city').value.trim();
-    const ssid = document.getElementById('zone-ssid').value.trim();
-    const dns = document.getElementById('zone-dns').value.trim();
-    const format = document.getElementById('zone-format').value;
-    const lat = document.getElementById('zone-lat').value.trim();
-    const lng = document.getElementById('zone-lng').value.trim();
-    const publish = document.getElementById('zone-publish').checked;
-    
-    if (!activeZoneId) {
-      alert('❌ Veuillez sélectionner une zone d\'abord.');
-      return;
-    }
-
-    try {
-      const result = await apiCall(`/mikrotik/zone/${activeZoneId}`, 'PUT', {
-        nom: name,
-        location: city,
-        ssid: ssid,
-        config: {
-          dns: dns,
-          ticketFormat: format
-        },
-        gps: {
-          lat: parseFloat(lat) || 0,
-          lng: parseFloat(lng) || 0
-        },
-        isPublished: publish
-      });
-      
-      if (result.success) {
-        alert('✅ Paramètres enregistrés avec succès !');
-        refreshZone();
-      } else {
-        alert('❌ Erreur: ' + (result.message || 'Erreur inconnue'));
-      }
-    } catch (error) {
-      alert('❌ Erreur: ' + error.message);
-    }
+    const name = document.getElementById('zone-name').value.trim(); const city = document.getElementById('zone-city').value.trim(); const ssid = document.getElementById('zone-ssid').value.trim(); const dns = document.getElementById('zone-dns').value.trim(); const format = document.getElementById('zone-format').value; const lat = document.getElementById('zone-lat').value.trim(); const lng = document.getElementById('zone-lng').value.trim(); const publish = document.getElementById('zone-publish').checked;
+    if (!activeZoneId) { alert('❌ Veuillez sélectionner une zone d\'abord.'); return; }
+    try { const result = await apiCall('/mikrotik/zone/' + activeZoneId, 'PUT', { nom: name, location: city, ssid: ssid, config: { dns: dns, ticketFormat: format }, gps: { lat: parseFloat(lat) || 0, lng: parseFloat(lng) || 0 }, isPublished: publish }); if (result.success) { alert('✅ Paramètres enregistrés !'); refreshZone(); } else { alert('❌ Erreur: ' + (result.message || 'Erreur inconnue')); } } catch (error) { alert('❌ Erreur: ' + error.message); }
   }
-
-  function getLocation() {
-    if (!navigator.geolocation) {
-      alert('La géolocalisation n\'est pas supportée par votre navigateur.');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        document.getElementById('zone-lat').value = position.coords.latitude.toFixed(6);
-        document.getElementById('zone-lng').value = position.coords.longitude.toFixed(6);
-        alert('✅ Position détectée !');
-        loadZoneSettings();
-      },
-      (error) => {
-        alert('Erreur de géolocalisation: ' + error.message);
-      }
-    );
-  }
-
-  // =============================================
-  // TICKETS PAR ZONE
-  // =============================================
+  function getLocation() { if (!navigator.geolocation) { alert('La géolocalisation n\'est pas supportée.'); return; } navigator.geolocation.getCurrentPosition((position) => { document.getElementById('zone-lat').value = position.coords.latitude.toFixed(6); document.getElementById('zone-lng').value = position.coords.longitude.toFixed(6); alert('✅ Position détectée !'); }, (error) => { alert('Erreur: ' + error.message); }); }
   async function loadTickets() {
-    try {
-      const endpoint = activeZoneId ? `/mikrotik/tickets/${activeZoneId}` : `/tickets/${USER_ID}`;
-      const result = await apiCall(endpoint, 'GET');
-      
-      const container = document.getElementById('tickets-list');
-      container.innerHTML = '';
-      
-      if (!result.success || !result.tickets || result.tickets.length === 0) {
-        container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket pour cette zone</p>';
-        return;
-      }
-      
-      const table = document.createElement('table');
-      table.innerHTML = `
-        <thead><tr><th>Code</th><th>Username</th><th>Statut</th></tr></thead>
-        <tbody>
-          ${result.tickets.map(t => `
-            <tr>
-              <td><strong>${t.code}</strong></td>
-              <td>${t.username || t.code}</td>
-              <td><span class="status ${t.etat === 'disponible' ? 'active' : 'inactive'}">${t.etat || 'disponible'}</span></td>
-            </tr>
-          `).join('')}
-        </tbody>
-      `;
-      container.appendChild(table);
-    } catch (error) {
-      console.error('Erreur tickets:', error);
-      document.getElementById('tickets-list').innerHTML = '<p style="color:#e74c3c;text-align:center;padding:16px;">Erreur chargement</p>';
-    }
+    try { const endpoint = activeZoneId ? '/mikrotik/tickets/' + activeZoneId : '/tickets/' + USER_ID; const result = await apiCall(endpoint, 'GET'); const container = document.getElementById('tickets-list'); container.innerHTML = ''; if (!result.success || !result.tickets || result.tickets.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket pour cette zone</p>'; return; } const table = document.createElement('table'); table.innerHTML = '<thead><tr><th>Code</th><th>Username</th><th>Statut</th></tr></thead><tbody>' + result.tickets.map(t => '<tr><td><strong>' + t.code + '</strong></td><td>' + (t.username || t.code) + '</td><td><span class="status ' + (t.etat === 'disponible' ? 'active' : 'inactive') + '">' + (t.etat || 'disponible') + '</span></td></tr>').join('') + '</tbody>'; container.appendChild(table); } catch (error) { console.error('Erreur tickets:', error); }
   }
-
-  // =============================================
-  // IMPORT PDF
-  // =============================================
-  const dropzone = document.getElementById('dropzone');
-  const fileInput = document.getElementById('pdf-file-input');
-  const productSelect = document.getElementById('ticket-product-select');
-  const zoneSelect = document.getElementById('ticket-zone-select');
-
-  // Charger les zones et produits pour l'import
+  const dropzone = document.getElementById('dropzone'); const fileInput = document.getElementById('pdf-file-input'); const productSelect = document.getElementById('ticket-product-select'); const zoneSelect = document.getElementById('ticket-zone-select');
   async function loadImportOptions() {
-    try {
-      // Charger les zones
-      const zonesResult = await apiCall(`/mikrotik/zones/${USER_ID}`, 'GET');
-      if (zonesResult.success && zonesResult.zones) {
-        zoneSelect.innerHTML = '<option value="">Sélectionner une zone</option>';
-        zonesResult.zones.forEach(zone => {
-          const opt = document.createElement('option');
-          opt.value = zone._id;
-          opt.textContent = `${zone.nom} - ${zone.location || 'N/A'}`;
-          zoneSelect.appendChild(opt);
-        });
-      }
-
-      // Charger les produits
-      const products = await apiCall(`/products/${USER_ID}`, 'GET');
-      if (products && products.length > 0) {
-        productSelect.innerHTML = '<option value="">Sélectionner un forfait</option>';
-        products.forEach(p => {
-          const opt = document.createElement('option');
-          opt.value = p._id;
-          opt.textContent = `${p.name} - ${formatPrice(p.price)}`;
-          productSelect.appendChild(opt);
-        });
-      }
-    } catch (error) {
-      console.error('Erreur chargement options:', error);
-    }
+    try { const zonesResult = await apiCall('/mikrotik/zones/' + USER_ID, 'GET'); if (zonesResult.success && zonesResult.zones) { zoneSelect.innerHTML = '<option value="">Sélectionner une zone</option>'; zonesResult.zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zone.nom + ' - ' + (zone.location || 'N/A'); zoneSelect.appendChild(opt); }); } const products = await apiCall('/products/' + USER_ID, 'GET'); if (products && products.length > 0) { productSelect.innerHTML = '<option value="">Sélectionner un forfait</option>'; products.forEach(p => { const opt = document.createElement('option'); opt.value = p._id; opt.textContent = p.name + ' - ' + formatPrice(p.price); productSelect.appendChild(opt); }); } } catch (error) { console.error('Erreur chargement options:', error); }
   }
-
-  dropzone.addEventListener('click', () => {
-    fileInput.click();
-  });
-
-  fileInput.addEventListener('change', function() {
-    if (this.files && this.files[0]) {
-      document.querySelector('#dropzone span').textContent = `📄 ${this.files[0].name}`;
-    }
-  });
-
-  document.getElementById('preview-pdf-btn').onclick = async function() {
-    const file = fileInput.files[0];
-    if (!file) {
-      alert('Veuillez sélectionner un fichier PDF.');
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('userId', USER_ID);
-
-    try {
-      const response = await fetch(API_URL + '/tickets/preview-pdf', {
-        method: 'POST',
-        body: formData
-      });
-      const data = await response.json();
-      const previewDiv = document.getElementById('pdf-preview');
-      const codesList = document.getElementById('codes-list');
-      const codesCount = document.getElementById('codes-count');
-
-      previewDiv.style.display = 'block';
-      codesList.innerHTML = '';
-      codesCount.textContent = data.detectedCodes || 0;
-
-      if (data.detectedCodes > 0) {
-        data.codes.forEach(code => {
-          const div = document.createElement('div');
-          div.className = 'code-item';
-          div.innerHTML = `<span>${code}</span><span class="valid">✅ Valide</span>`;
-          codesList.appendChild(div);
-        });
-        if (data.detectedCodes > 50) {
-          codesList.innerHTML += `<div style="text-align:center;color:#7f8c8d;padding:8px;">... et ${data.detectedCodes - 50} autres</div>`;
-        }
-      } else {
-        codesList.innerHTML = `<div style="color:#e74c3c;padding:8px;">⚠️ Aucun code valide trouvé</div>`;
-      }
-    } catch (error) {
-      alert('Erreur: ' + error.message);
-    }
-  };
-
-  document.getElementById('import-pdf-btn').onclick = async function() {
-    const file = fileInput.files[0];
-    const zoneId = zoneSelect.value;
-    const productId = productSelect.value;
-
-    if (!file) {
-      alert('Veuillez sélectionner un fichier PDF.');
-      return;
-    }
-    if (!zoneId) {
-      alert('Veuillez sélectionner une zone.');
-      return;
-    }
-    if (!productId) {
-      alert('Veuillez sélectionner un forfait.');
-      return;
-    }
-    if (!confirm(`Importer les tickets du PDF vers la zone sélectionnée ?`)) return;
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('userId', USER_ID);
-    formData.append('zoneId', zoneId);
-    formData.append('productId', productId);
-
-    try {
-      const response = await fetch(API_URL + '/tickets/import-pdf', {
-        method: 'POST',
-        body: formData
-      });
-      const data = await response.json();
-      if (response.ok) {
-        alert(`✅ ${data.imported} tickets importés ! (${data.duplicates || 0} doublons ignorés)`);
-        fileInput.value = '';
-        document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF';
-        document.getElementById('pdf-preview').style.display = 'none';
-        loadTickets();
-        loadStats();
-      } else {
-        alert('Erreur: ' + (data.message || 'Import échoué'));
-      }
-    } catch (error) {
-      alert('Erreur: ' + error.message);
-    }
-  };
-
-  document.getElementById('clear-pdf-btn').onclick = function() {
-    fileInput.value = '';
-    document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF';
-    document.getElementById('pdf-preview').style.display = 'none';
-  };
-
-  // =============================================
-  // VENTES
-  // =============================================
-  async function loadVentes() {
-    try {
-      const data = await apiCall(`/stats/${USER_ID}`, 'GET');
-      const container = document.getElementById('ventes-list');
-      if (data.total && data.total.count > 0) {
-        container.innerHTML = `
-          <table>
-            <thead><tr><th>Total ventes</th><th>Revenu total</th></tr></thead>
-            <tbody>
-              <tr><td><strong>${data.total.count}</strong> tickets</td><td><strong>${formatPrice(data.total.revenue)}</strong></td></tr>
-            </tbody>
-          </table>
-        `;
-      } else {
-        container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucune vente pour le moment</p>';
-      }
-    } catch (error) {
-      console.error('Erreur ventes:', error);
-    }
-  }
-
-  // =============================================
-  // STATS
-  // =============================================
-  async function loadStats() {
-    try {
-      const stats = await apiCall(`/stats/${USER_ID}`, 'GET');
-      document.getElementById('stat-balance').textContent = formatPrice(stats.balance || 0);
-      document.getElementById('balance-display').textContent = formatPrice(stats.balance || 0);
-      
-      if (activeZoneId) {
-        const ticketsResult = await apiCall(`/mikrotik/tickets/${activeZoneId}`, 'GET');
-        const disponibles = ticketsResult.success ? ticketsResult.tickets?.filter(t => t.etat === 'disponible').length || 0 : 0;
-        document.getElementById('stat-tickets').textContent = disponibles;
-      } else {
-        document.getElementById('stat-tickets').textContent = stats.availableTickets || 0;
-      }
-      
-      document.getElementById('stat-products').textContent = stats.total?.count || 0;
-      document.getElementById('stat-revenue').textContent = formatPrice(stats.total?.revenue || 0);
-    } catch (error) {
-      console.error('Erreur stats:', error);
-    }
-  }
-
-  // =============================================
-  // ABONNEMENT
-  // =============================================
-  async function loadSubscription() {
-    try {
-      const sub = await apiCall(`/subscription/${USER_ID}`, 'GET');
-      const badge = document.getElementById('status-badge');
-      const statusText = document.getElementById('sub-status-text');
-      const daysText = document.getElementById('sub-days-text');
-      if (sub.status === 'active') {
-        badge.textContent = '✅ Abonnement actif';
-        badge.style.background = '#27ae60';
-        statusText.textContent = '✅ Actif';
-        statusText.className = 'value green';
-        daysText.textContent = `Prochain renouvellement : ${sub.daysLeft || 0} jours`;
-      } else {
-        badge.textContent = '⛔ Expiré';
-        badge.style.background = '#e74c3c';
-        statusText.textContent = '⛔ Expiré';
-        statusText.className = 'value red';
-        daysText.textContent = 'Veuillez renouveler';
-      }
-    } catch (error) {
-      console.error('Erreur abonnement:', error);
-    }
-  }
-
-  // =============================================
-  // COMMISSIONS
-  // =============================================
-  async function loadCommissions() {
-    try {
-      const data = await apiCall(`/commissions/${USER_ID}`, 'GET');
-      document.getElementById('total-commission').textContent = formatPrice(data.totalCommission || 0);
-      document.getElementById('withdrawal-count').textContent = data.count || 0;
-    } catch (error) {
-      console.error('Erreur commissions:', error);
-    }
-  }
-
-  // =============================================
-  // FORFAITS
-  // =============================================
+  dropzone.addEventListener('click', () => { fileInput.click(); });
+  fileInput.addEventListener('change', function() { if (this.files && this.files[0]) { document.querySelector('#dropzone span').textContent = '📄 ' + this.files[0].name; } });
+  document.getElementById('preview-pdf-btn').onclick = async function() { const file = fileInput.files[0]; if (!file) { alert('Veuillez sélectionner un fichier PDF.'); return; } const formData = new FormData(); formData.append('file', file); formData.append('userId', USER_ID); try { const response = await fetch(API_URL + '/tickets/preview-pdf', { method: 'POST', body: formData }); const data = await response.json(); const previewDiv = document.getElementById('pdf-preview'); const codesList = document.getElementById('codes-list'); const codesCount = document.getElementById('codes-count'); previewDiv.style.display = 'block'; codesList.innerHTML = ''; codesCount.textContent = data.detectedCodes || 0; if (data.detectedCodes > 0) { data.codes.forEach(code => { const div = document.createElement('div'); div.className = 'code-item'; div.innerHTML = '<span>' + code + '</span><span class="valid">✅ Valide</span>'; codesList.appendChild(div); }); } else { codesList.innerHTML = '<div style="color:#e74c3c;padding:8px;">⚠️ Aucun code valide trouvé</div>'; } } catch (error) { alert('Erreur: ' + error.message); } };
+  document.getElementById('import-pdf-btn').onclick = async function() { const file = fileInput.files[0]; const zoneId = zoneSelect.value; const productId = productSelect.value; if (!file) { alert('Veuillez sélectionner un fichier PDF.'); return; } if (!zoneId) { alert('Veuillez sélectionner une zone.'); return; } if (!productId) { alert('Veuillez sélectionner un forfait.'); return; } if (!confirm('Importer les tickets du PDF vers la zone sélectionnée ?')) return; const formData = new FormData(); formData.append('file', file); formData.append('userId', USER_ID); formData.append('zoneId', zoneId); formData.append('productId', productId); try { const response = await fetch(API_URL + '/tickets/import-pdf', { method: 'POST', body: formData }); const data = await response.json(); if (response.ok) { alert('✅ ' + data.imported + ' tickets importés !'); fileInput.value = ''; document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF'; document.getElementById('pdf-preview').style.display = 'none'; loadTickets(); loadStats(); } else { alert('Erreur: ' + (data.message || 'Import échoué')); } } catch (error) { alert('Erreur: ' + error.message); } };
+  document.getElementById('clear-pdf-btn').onclick = function() { fileInput.value = ''; document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF'; document.getElementById('pdf-preview').style.display = 'none'; };
+  async function loadVentes() { try { const data = await apiCall('/stats/' + USER_ID, 'GET'); const container = document.getElementById('ventes-list'); if (data.total && data.total.count > 0) { container.innerHTML = '<table><thead><tr><th>Total ventes</th><th>Revenu total</th></tr></thead><tbody><tr><td><strong>' + data.total.count + '</strong> tickets</td><td><strong>' + formatPrice(data.total.revenue) + '</strong></td></tr></tbody></table>'; } else { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucune vente pour le moment</p>'; } } catch (error) { console.error('Erreur ventes:', error); } }
+  async function loadStats() { try { const stats = await apiCall('/stats/' + USER_ID, 'GET'); document.getElementById('stat-balance').textContent = formatPrice(stats.balance || 0); document.getElementById('balance-display').textContent = formatPrice(stats.balance || 0); if (activeZoneId) { const ticketsResult = await apiCall('/mikrotik/tickets/' + activeZoneId, 'GET'); const disponibles = ticketsResult.success ? ticketsResult.tickets?.filter(t => t.etat === 'disponible').length || 0 : 0; document.getElementById('stat-tickets').textContent = disponibles; } else { document.getElementById('stat-tickets').textContent = stats.availableTickets || 0; } document.getElementById('stat-products').textContent = stats.total?.count || 0; document.getElementById('stat-revenue').textContent = formatPrice(stats.total?.revenue || 0); } catch (error) { console.error('Erreur stats:', error); } }
+  async function loadSubscription() { try { const sub = await apiCall('/subscription/' + USER_ID, 'GET'); const badge = document.getElementById('status-badge'); const statusText = document.getElementById('sub-status-text'); const daysText = document.getElementById('sub-days-text'); if (sub.status === 'active') { badge.textContent = '✅ Abonnement actif'; badge.style.background = '#27ae60'; statusText.textContent = '✅ Actif'; statusText.className = 'value green'; daysText.textContent = 'Prochain renouvellement : ' + (sub.daysLeft || 0) + ' jours'; } else { badge.textContent = '⛔ Expiré'; badge.style.background = '#e74c3c'; statusText.textContent = '⛔ Expiré'; statusText.className = 'value red'; daysText.textContent = 'Veuillez renouveler'; } } catch (error) { console.error('Erreur abonnement:', error); } }
+  async function loadCommissions() { try { const data = await apiCall('/commissions/' + USER_ID, 'GET'); document.getElementById('total-commission').textContent = formatPrice(data.totalCommission || 0); document.getElementById('withdrawal-count').textContent = data.count || 0; } catch (error) { console.error('Erreur commissions:', error); } }
   async function loadProducts() {
-    try {
-      const products = await apiCall(`/products/${USER_ID}`, 'GET');
-      const container = document.getElementById('products-list');
-      const tableContainer = document.getElementById('products-table-container');
-      container.innerHTML = '';
-      tableContainer.innerHTML = '';
-      
-      if (!products || products.length === 0) {
-        container.innerHTML = '<p style="color:#7f8c8d;">Aucun forfait.</p>';
-        tableContainer.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun forfait</p>';
-        return;
-      }
-      
-      let html = `<table><thead><tr><th>Nom</th><th>Prix</th><th>Durée</th><th>Statut</th></tr></thead><tbody>`;
-      products.forEach(p => { html += `<tr><td><strong>${p.name}</strong></td><td>${formatPrice(p.price)}</td><td>${p.duration}</td><td><span class="status active">Actif</span></td></tr>`; });
-      html += `</tbody></table>`;
-      tableContainer.innerHTML = html;
-      
-      products.forEach(p => {
-        const div = document.createElement('div');
-        div.className = 'card';
-        div.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>${p.name}</strong> - ${formatPrice(p.price)}<div style="font-size:12px;color:#7f8c8d;">${p.duration}</div></div><button class="btn btn-danger btn-sm" onclick="deleteProduct('${p._id}')">🗑️</button></div>`;
-        container.appendChild(div);
-      });
-    } catch (error) {
-      console.error('Erreur forfaits:', error);
-    }
+    try { const products = await apiCall('/products/' + USER_ID, 'GET'); const container = document.getElementById('products-list'); const tableContainer = document.getElementById('products-table-container'); container.innerHTML = ''; tableContainer.innerHTML = ''; if (!products || products.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;">Aucun forfait.</p>'; tableContainer.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun forfait</p>'; return; } let html = '<table><thead><tr><th>Nom</th><th>Prix</th><th>Durée</th><th>Statut</th></tr></thead><tbody>'; products.forEach(p => { html += '<tr><td><strong>' + p.name + '</strong></td><td>' + formatPrice(p.price) + '</td><td>' + p.duration + '</td><td><span class="status active">Actif</span></td></tr>'; }); html += '</tbody></table>'; tableContainer.innerHTML = html; products.forEach(p => { const div = document.createElement('div'); div.className = 'card'; div.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>' + p.name + '</strong> - ' + formatPrice(p.price) + '<div style="font-size:12px;color:#7f8c8d;">' + p.duration + '</div></div><button class="btn btn-danger btn-sm" onclick="deleteProduct(\'' + p._id + '\')">🗑️</button></div>'; container.appendChild(div); }); } catch (error) { console.error('Erreur forfaits:', error); }
   }
-
-  document.getElementById('add-product-btn').onclick = async function() {
-    const name = document.getElementById('product-name').value.trim();
-    const price = parseInt(document.getElementById('product-price').value);
-    const duration = document.getElementById('product-duration').value.trim();
-    const zoneId = document.getElementById('product-zone').value;
-    if (!name || !price || !duration) { alert('Veuillez remplir tous les champs.'); return; }
-    if (!zoneId) { alert('Veuillez sélectionner une zone WiFi pour ce forfait.'); return; }
-    try {
-      await apiCall('/products', 'POST', { userId: USER_ID, zoneId, name, price, duration });
-      document.getElementById('product-name').value = '';
-      document.getElementById('product-price').value = '';
-      document.getElementById('product-duration').value = '';
-      document.getElementById('product-zone').value = '';
-      loadProducts();
-      loadStats();
-    } catch (error) { alert('Erreur: ' + error.message); }
-  };
-
-  async function deleteProduct(productId) {
-    if (!confirm('Supprimer ce forfait ?')) return;
-    try {
-      await apiCall(`/products/${productId}`, 'DELETE');
-      loadProducts();
-      loadStats();
-    } catch (error) { alert('Erreur: ' + error.message); }
-  }
-
-  // =============================================
-  // RETRAIT
-  // =============================================
-  document.getElementById('withdraw-btn').onclick = async function() {
-    const amount = parseInt(document.getElementById('withdraw-amount').value);
-    const phone = document.getElementById('withdraw-phone').value.trim();
-    if (!amount || amount < 1000) { alert('Montant minimum : 1000 FCFA.'); return; }
-    if (!phone || phone.length < 8) { alert('Numéro valide requis.'); return; }
-    try {
-      const result = await apiCall('/withdrawals', 'POST', { userId: USER_ID, amount, phone, method: 'airtelmoney' });
-      alert(`✅ Retrait de ${formatPrice(amount)} demandé !`);
-      document.getElementById('withdraw-amount').value = '';
-      document.getElementById('withdraw-phone').value = '';
-      loadStats();
-      loadCommissions();
-    } catch (error) { alert('Erreur: ' + error.message); }
-  };
-
-  // =============================================
-  // CONFIGURATION MIKROTIK
-  // =============================================
-
-  function generateZoneLink() {
-    const select = document.getElementById('zone-link-select');
-    const zoneName = select.options[select.selectedIndex]?.text || '';
-    const zoneId = select.value;
-    
-    if (!zoneId) {
-      alert('Veuillez sélectionner une zone.');
-      return;
-    }
-    
-    const link = `https://autoticket-pi.vercel.app/achat.html?zone=${zoneId}`;
-    document.getElementById('zone-link-display').textContent = link;
-    document.getElementById('zone-link-result').style.display = 'block';
-  }
-
-  function copyZoneLink() {
-    const link = document.getElementById('zone-link-display').textContent;
-    navigator.clipboard.writeText(link);
-    alert('✅ Lien copié !');
-  }
-
-  function copyScript() {
-    const script = document.getElementById('mikrotik-script').textContent;
-    navigator.clipboard.writeText(script);
-    alert('✅ Script copié !');
-  }
-
-  function downloadScript() {
-    const script = document.getElementById('mikrotik-script').textContent;
-    const blob = new Blob([script], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'autoticket-walled-garden.rsc';
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  async function loadZonesForLink() {
-    try {
-      const result = await apiCall(`/mikrotik/zones/${USER_ID}`, 'GET');
-      if (!result.success || !result.zones) return;
-      
-      const select = document.getElementById('zone-link-select');
-      result.zones.forEach(zone => {
-        const opt = document.createElement('option');
-        opt.value = zone._id;
-        opt.textContent = `${zone.nom} - ${zone.location || 'N/A'}`;
-        select.appendChild(opt);
-      });
-    } catch (error) {
-      console.error('Erreur chargement zones pour lien:', error);
-    }
-  }
-
-  // =============================================
-  // NAVIGATION
-  // =============================================
-  function showTab(tab) {
-    document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none');
-    const content = document.getElementById('tab-' + tab);
-    if (content) content.style.display = 'block';
-    document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active'));
-    const menuItem = document.querySelector(`.menu li[onclick*="${tab}"]`);
-    if (menuItem) menuItem.classList.add('active');
-    const titles = {
-      'overview': '📊 Vue d\'ensemble',
-      'affiche-qr': '🖼️ Mon affiche QR',
-      'guide': '📖 Guide',
-      'faq': '❓ FAQ & aide',
-      'ventes': '📈 Ventes',
-      'forfaits': '📦 Gestion des forfaits',
-      'tickets': '🎫 Gestion des tickets',
-      'retrait': '💰 Retraits',
-      'parametres': '⚙️ Paramètres',
-      'mikrotik-config': '🛜 Configuration MikroTik'
-    };
-    document.getElementById('page-title').textContent = titles[tab] || '📊 Dashboard';
-    
-    if (tab === 'ventes') loadVentes();
-    if (tab === 'tickets') { loadTickets(); loadImportOptions(); }
-    if (tab === 'parametres') loadZoneSettings();
-    if (tab === 'mikrotik-config') loadZonesForLink();
-  }
-
-  function showDefaultTab() {
-    document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none');
-    document.getElementById('tab-overview').style.display = 'block';
-    document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active'));
-    document.querySelector('.menu li[onclick*="overview"]').classList.add('active');
-  }
-
-  function logout() {
-    localStorage.removeItem('userId');
-    localStorage.removeItem('userName');
-    localStorage.removeItem('userEmail');
-    localStorage.removeItem('activeZoneId');
-    window.location.href = 'register.html';
-  }
-
-  // =============================================
-  // INIT
-  // =============================================
-  async function init() {
-    document.getElementById('sidebar-name').textContent = localStorage.getItem('userName') || '__________';
-    document.getElementById('sidebar-email').textContent = localStorage.getItem('userEmail') || '__________';
-    
-    await loadZones();
-    await loadStats();
-    await loadProducts();
-    await loadTickets();
-    await loadSubscription();
-    await loadCommissions();
-    await loadVentes();
-    await loadZoneSettings();
-    await loadZonesForLink();
-    await loadImportOptions();
-    showDefaultTab();
-  }
+  document.getElementById('add-product-btn').onclick = async function() { const name = document.getElementById('product-name').value.trim(); const price = parseInt(document.getElementById('product-price').value); const duration = document.getElementById('product-duration').value.trim(); const zoneId = document.getElementById('product-zone').value; if (!name || !price || !duration) { alert('Veuillez remplir tous les champs.'); return; } if (!zoneId) { alert('Veuillez sélectionner une zone WiFi pour ce forfait.'); return; } try { await apiCall('/products', 'POST', { userId: USER_ID, zoneId, name, price, duration }); document.getElementById('product-name').value = ''; document.getElementById('product-price').value = ''; document.getElementById('product-duration').value = ''; document.getElementById('product-zone').value = ''; loadProducts(); loadStats(); } catch (error) { alert('Erreur: ' + error.message); } };
+  async function deleteProduct(productId) { if (!confirm('Supprimer ce forfait ?')) return; try { await apiCall('/products/' + productId, 'DELETE'); loadProducts(); loadStats(); } catch (error) { alert('Erreur: ' + error.message); } }
+  document.getElementById('withdraw-btn').onclick = async function() { const amount = parseInt(document.getElementById('withdraw-amount').value); const phone = document.getElementById('withdraw-phone').value.trim(); if (!amount || amount < 1000) { alert('Montant minimum : 1000 FCFA.'); return; } if (!phone || phone.length < 8) { alert('Numéro valide requis.'); return; } try { const result = await apiCall('/withdrawals', 'POST', { userId: USER_ID, amount, phone, method: 'airtelmoney' }); alert('✅ Retrait de ' + formatPrice(amount) + ' demandé !'); document.getElementById('withdraw-amount').value = ''; document.getElementById('withdraw-phone').value = ''; loadStats(); loadCommissions(); } catch (error) { alert('Erreur: ' + error.message); } };
+  function generateZoneLink() { const select = document.getElementById('zone-link-select'); const zoneId = select.value; if (!zoneId) { alert('Veuillez sélectionner une zone.'); return; } const link = getZoneLink(zoneId); document.getElementById('zone-link-display').textContent = link; document.getElementById('zone-link-result').style.display = 'block'; }
+  function copyZoneLink() { const link = document.getElementById('zone-link-display').textContent; navigator.clipboard.writeText(link); alert('✅ Lien copié !'); }
+  function copyScript() { const script = document.getElementById('mikrotik-script').textContent; navigator.clipboard.writeText(script); alert('✅ Script copié !'); }
+  function downloadScript() { const script = document.getElementById('mikrotik-script').textContent; const blob = new Blob([script], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'autoticket-walled-garden.rsc'; a.click(); URL.revokeObjectURL(url); }
+  async function loadZonesForLink() { try { const result = await apiCall('/mikrotik/zones/' + USER_ID, 'GET'); if (!result.success || !result.zones) return; const select = document.getElementById('zone-link-select'); select.innerHTML = '<option value="">Sélectionner une zone</option>'; result.zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zone.nom + ' - ' + (zone.location || 'N/A'); select.appendChild(opt); }); } catch (error) { console.error('Erreur chargement zones pour lien:', error); } }
+  function showTab(tab) { document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none'); const content = document.getElementById('tab-' + tab); if (content) content.style.display = 'block'; document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active')); const menuItem = document.querySelector('.menu li[onclick*="' + tab + '"]'); if (menuItem) menuItem.classList.add('active'); const titles = { 'overview': '📊 Vue d\'ensemble', 'affiche-qr': '🖼️ Mon affiche QR', 'guide': '📖 Guide', 'faq': '❓ FAQ & aide', 'ventes': '📈 Ventes', 'forfaits': '📦 Gestion des forfaits', 'tickets': '🎫 Gestion des tickets', 'retrait': '💰 Retraits', 'parametres': '⚙️ Paramètres', 'mikrotik-config': '🛜 Configuration MikroTik' }; document.getElementById('page-title').textContent = titles[tab] || '📊 Dashboard'; if (tab === 'ventes') loadVentes(); if (tab === 'tickets') { loadTickets(); loadImportOptions(); } if (tab === 'parametres') loadZoneSettings(); if (tab === 'mikrotik-config') loadZonesForLink(); if (tab === 'affiche-qr') updateQR(); }
+  function showDefaultTab() { document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none'); document.getElementById('tab-overview').style.display = 'block'; document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active')); document.querySelector('.menu li[onclick*="overview"]').classList.add('active'); }
+  function logout() { localStorage.removeItem('userId'); localStorage.removeItem('userName'); localStorage.removeItem('userEmail'); localStorage.removeItem('activeZoneId'); window.location.href = 'register.html'; }
+  async function init() { if (!USER_ID) return; document.getElementById('sidebar-name').textContent = localStorage.getItem('userName') || '__________'; document.getElementById('sidebar-email').textContent = localStorage.getItem('userEmail') || '__________'; await loadZones(); await loadStats(); await loadProducts(); await loadTickets(); await loadSubscription(); await loadCommissions(); await loadVentes(); await loadZoneSettings(); await loadZonesForLink(); await loadImportOptions(); updateQR(); showDefaultTab(); }
   init();
 </script>
 </body>
