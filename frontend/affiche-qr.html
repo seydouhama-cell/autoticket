@@ -8,26 +8,13 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #1a1a2e; }
     .app { display: flex; min-height: 100vh; }
-
-    .sidebar {
-      width: 260px;
-      background: #0d1b2a;
-      color: #c9d1d9;
-      padding: 24px 16px;
-      display: flex;
-      flex-direction: column;
-      position: fixed;
-      top: 0;
-      left: 0;
-      bottom: 0;
-      overflow-y: auto;
-    }
+    .sidebar { width: 260px; background: #0d1b2a; color: #c9d1d9; padding: 24px 16px; display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0; overflow-y: auto; }
     .sidebar .logo { font-size: 22px; font-weight: 700; color: #e67e22; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
     .sidebar .logo span { color: white; }
     .sidebar .user-info { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 16px; margin: 16px 0 24px 0; text-align: center; }
     .sidebar .user-info .avatar { font-size: 40px; display: block; margin-bottom: 4px; }
     .sidebar .user-info .name { font-weight: 700; font-size: 16px; color: white; }
-    .sidebar .user-info .email { font-size: 12px; color: #7f8c8d; }
+    .sidebar .user-info .email { font-size: 12px; color: #7f8c8d; word-break: break-all; }
     .sidebar .menu { list-style: none; flex: 1; }
     .sidebar .menu li { padding: 12px 16px; border-radius: 10px; margin-bottom: 4px; cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 12px; font-size: 14px; color: #b0b8c4; }
     .sidebar .menu li:hover { background: rgba(255,255,255,0.08); color: white; }
@@ -36,15 +23,12 @@
     .sidebar .menu-bottom { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 12px; margin-top: 12px; }
     .sidebar .menu li.logout { color: #e74c3c; }
     .sidebar .menu li.logout:hover { background: rgba(231, 76, 60, 0.15); color: #e74c3c; }
-
     .main { margin-left: 260px; flex: 1; padding: 24px 32px; }
     .main-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
     .main-header h1 { font-size: 24px; color: #0d1b2a; }
-
     .card { background: white; border-radius: 14px; padding: 24px; border: 1px solid #e9ecef; margin-bottom: 24px; }
     .card h2 { font-size: 18px; color: #0d1b2a; margin-bottom: 4px; }
     .card .desc { font-size: 13px; color: #7f8c8d; margin-bottom: 16px; }
-
     .format-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .format-card { background: #f8f9fa; border-radius: 12px; padding: 16px; border: 2px solid #e9ecef; cursor: pointer; transition: 0.3s; text-align: center; }
     .format-card:hover { border-color: #e67e22; }
@@ -52,7 +36,6 @@
     .format-card .icon { font-size: 32px; display: block; margin-bottom: 8px; }
     .format-card .name { font-weight: 700; }
     .format-card .sub { font-size: 12px; color: #7f8c8d; }
-
     .btn { padding: 10px 24px; border: none; border-radius: 30px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s; }
     .btn-primary { background: #e67e22; color: white; }
     .btn-primary:hover { background: #d35400; }
@@ -62,165 +45,103 @@
     .btn-success:hover { background: #1e8449; }
     .btn-outline { background: transparent; color: #e67e22; border: 2px solid #e67e22; }
     .btn-outline:hover { background: #e67e22; color: white; }
-
     .btn-group { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
     .btn-group .btn { flex: 1; min-width: 140px; text-align: center; }
-
     .a5-preview { max-width: 400px; margin: 0 auto; background: white; border-radius: 12px; padding: 20px; border: 2px solid #e9ecef; text-align: center; }
     .a5-preview .title { font-size: 22px; font-weight: 700; color: #e67e22; }
     .a5-preview .subtitle { font-size: 14px; color: #2c3e50; margin: 8px 0; }
     .a5-preview .steps { display: flex; justify-content: center; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
     .a5-preview .steps span { background: #f0f2f5; padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; }
-    .a5-preview .qr { font-size: 60px; display: block; margin: 12px 0; }
+    .a5-preview .qr-img { width: 200px; height: 200px; margin: 12px auto; display: block; border: 1px solid #e9ecef; border-radius: 8px; padding: 8px; background: white; }
     .a5-preview .footer { font-size: 11px; color: #7f8c8d; margin-top: 8px; }
-
     .info-box { background: #f8f9fa; border-radius: 12px; padding: 16px; margin-top: 12px; border: 1px solid #e9ecef; }
     .info-box .label { font-size: 13px; color: #7f8c8d; }
     .info-box .value { font-size: 15px; font-weight: 600; color: #1a1a2e; }
-
-    @media (max-width: 768px) {
-      .sidebar { width: 200px; padding: 16px 12px; }
-      .main { margin-left: 200px; padding: 16px; }
-      .format-grid { grid-template-columns: 1fr; }
-    }
-
-    @media (max-width: 480px) {
-      .sidebar { width: 100%; position: relative; height: auto; flex-direction: row; flex-wrap: wrap; padding: 12px 16px; gap: 8px; }
-      .sidebar .logo { font-size: 18px; }
-      .sidebar .user-info { display: none; }
-      .sidebar .menu { display: flex; flex-wrap: wrap; gap: 4px; }
-      .sidebar .menu li { padding: 6px 12px; font-size: 12px; }
-      .sidebar .menu-bottom { border: none; padding: 0; margin: 0; }
-      .main { margin-left: 0; padding: 16px; }
-      .btn-group { flex-direction: column; }
-      .btn-group .btn { width: 100%; }
-    }
+    .form-group label { display: block; font-weight: 600; font-size: 13px; color: #2c3e50; margin-bottom: 4px; }
+    .form-group select { width: 100%; padding: 10px 14px; border: 2px solid #e0e4e8; border-radius: 12px; font-size: 14px; background: #fafbfc; }
+    @media (max-width: 768px) { .sidebar { width: 200px; padding: 16px 12px; } .main { margin-left: 200px; padding: 16px; } .format-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { .sidebar { width: 100%; position: relative; height: auto; flex-direction: row; flex-wrap: wrap; padding: 12px 16px; gap: 8px; } .sidebar .logo { font-size: 18px; } .sidebar .user-info { display: none; } .sidebar .menu { display: flex; flex-wrap: wrap; gap: 4px; } .sidebar .menu li { padding: 6px 12px; font-size: 12px; } .main { margin-left: 0; padding: 16px; } .btn-group { flex-direction: column; } .btn-group .btn { width: 100%; } }
+    @media print { .sidebar, .card:not(#print-card), .main-header, .btn-group { display: none !important; } .main { margin-left: 0 !important; padding: 0 !important; } .a5-preview { border: none !important; max-width: 100% !important; } }
   </style>
 </head>
 <body>
 
 <div class="app">
-
-  <!-- SIDEBAR -->
   <div class="sidebar">
     <div class="logo">🛜 Auto<span>Ticket</span></div>
-    <div class="user-info">
-      <span class="avatar">👤</span>
-      <div class="name" id="sidebar-name">__________</div>
-      <div class="email" id="sidebar-email">__________</div>
-    </div>
+    <div class="user-info"><span class="avatar">👤</span><div class="name" id="sidebar-name">__________</div><div class="email" id="sidebar-email">__________</div></div>
     <ul class="menu">
       <li onclick="window.location.href='dashboard.html'"><span class="icon">📊</span> Vue d'ensemble</li>
       <li class="active"><span class="icon">🖼️</span> Mon affiche QR</li>
       <li onclick="window.location.href='dashboard.html'"><span class="icon">📦</span> Forfaits</li>
       <li onclick="window.location.href='dashboard.html'"><span class="icon">🎫</span> Tickets</li>
       <li onclick="window.location.href='dashboard.html'"><span class="icon">💰</span> Retraits</li>
-      <li class="menu-bottom">
-        <li onclick="window.location.href='abonnement.html'"><span class="icon">📋</span> Abonnement</li>
-        <li onclick="window.location.href='mikrotik.html'"><span class="icon">🛜</span> Configuration MikroTik</li>
-        <li onclick="window.location.href='parametres.html'"><span class="icon">⚙️</span> Paramètres</li>
-        <li class="logout" onclick="logout()"><span class="icon">🚪</span> Déconnexion</li>
-      </li>
+      <li onclick="window.location.href='abonnement.html'"><span class="icon">📋</span> Abonnement</li>
+      <li onclick="window.location.href='mikrotik.html'"><span class="icon">🛜</span> Configuration MikroTik</li>
+      <li onclick="window.location.href='parametres.html'"><span class="icon">⚙️</span> Paramètres</li>
+      <li class="logout" onclick="logout()"><span class="icon">🚪</span> Déconnexion</li>
     </ul>
   </div>
 
-  <!-- MAIN -->
   <div class="main">
+    <div class="main-header"><h1>🖼️ Mon affiche QR</h1></div>
 
-    <div class="main-header">
-      <h1>🖼️ Mon affiche QR</h1>
-    </div>
-
-    <!-- ZONE ACTIVE -->
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div>
           <span style="font-size:13px;color:#7f8c8d;">📍 ZONE WIFI ACTIVE</span>
-          <div class="zone-name" id="zone-name-display" style="font-size:20px;font-weight:700;color:#e67e22;">__________</div>
+          <div class="zone-name" id="zone-name-display" style="font-size:20px;font-weight:700;color:#e67e22;">Chargement...</div>
           <div style="font-size:13px;color:#7f8c8d;">Tout l'historique, les forfaits et le stock de tickets s'adaptera à cette zone.</div>
         </div>
         <span style="background:#27ae60;color:white;padding:4px 14px;border-radius:30px;font-size:12px;font-weight:600;">✅ ACTIF</span>
       </div>
+      <div class="form-group" style="margin-top:16px;"><label>Choisir une zone</label><select id="zone-select" onchange="changeZone()"><option value="">Chargement...</option></select></div>
     </div>
 
-    <!-- CHOISIR LE FORMAT -->
     <div class="card">
       <h2>📐 Choisissez votre format</h2>
       <p class="desc">Téléchargez votre affiche au format souhaité.</p>
-
       <div class="format-grid">
-        <div class="format-card selected" onclick="selectFormat('a5')" id="format-a5">
-          <span class="icon">📄</span>
-          <div class="name">Affiche A5 portrait</div>
-          <div class="sub">Pour comptoir, boutique, mur et impression papier</div>
-        </div>
-        <div class="format-card" onclick="selectFormat('carre')" id="format-carre">
-          <span class="icon">🟦</span>
-          <div class="name">Visuel carré</div>
-          <div class="sub">Pour WhatsApp, Facebook et publication numérique</div>
-        </div>
+        <div class="format-card selected" onclick="selectFormat('a5')" id="format-a5"><span class="icon">📄</span><div class="name">Affiche A5 portrait</div><div class="sub">Pour comptoir, boutique, mur et impression papier</div></div>
+        <div class="format-card" onclick="selectFormat('carre')" id="format-carre"><span class="icon">🟦</span><div class="name">Visuel carré</div><div class="sub">Pour WhatsApp, Facebook et publication numérique</div></div>
       </div>
     </div>
 
-    <!-- APERÇU -->
-    <div class="card">
+    <div class="card" id="print-card">
       <h2>👁️ Aperçu</h2>
       <p class="desc" id="apercu-desc">Format A5 portrait - 148 x 210 mm</p>
-
       <div class="a5-preview" id="preview-container">
         <div class="title">🛜 AutoTicket</div>
         <div style="font-size:24px;font-weight:700;margin:4px 0;" id="preview-zone">__________</div>
         <div class="subtitle">WIFI DISPONIBLE ICI</div>
         <div style="font-size:13px;color:#2c3e50;">SCANNEZ. PAYEZ. CONNECTEZ-VOUS.</div>
-        <div class="steps">
-          <span>1. Scannez</span>
-          <span>2. Choisissez</span>
-          <span>3. Payez</span>
-          <span>4. Recevez</span>
-        </div>
-        <div class="qr">⬛</div>
-        <div style="font-size:11px;color:#7f8c8d;font-family:monospace;" id="preview-url">autoticket-ne.com/zone/__________</div>
+        <div class="steps"><span>1. Scannez</span><span>2. Choisissez</span><span>3. Payez</span><span>4. Recevez</span></div>
+        <img id="qr-img" class="qr-img" src="" alt="QR Code - Choisis une zone">
+        <div style="font-size:11px;color:#7f8c8d;font-family:monospace;word-break:break-all;" id="preview-url">Choisis une zone pour générer le QR</div>
         <div class="footer">DISPONIBLE SUR AUTOTICKET</div>
       </div>
     </div>
 
-    <!-- ACTIONS -->
     <div class="card">
       <h2>📥 Diffuser l'affiche</h2>
       <p class="desc">Téléchargez ou partagez votre affiche QR.</p>
-
       <div class="btn-group">
-        <button class="btn btn-primary" onclick="downloadPDF()">📄 Télécharger le PDF A5</button>
-        <button class="btn btn-secondary" onclick="downloadPNG()">🖼️ Télécharger le carré PNG</button>
+        <button class="btn btn-primary" onclick="downloadPDF()">📄 Imprimer / PDF A5</button>
+        <button class="btn btn-secondary" onclick="downloadPNG()">🖼️ Télécharger le QR PNG</button>
         <button class="btn btn-success" onclick="shareLink()">📤 Partager</button>
         <button class="btn btn-outline" onclick="copyLink()">🔗 Copier seulement le lien</button>
         <button class="btn btn-outline" onclick="downloadQR()">⬛ Télécharger seulement le QR</button>
       </div>
-
       <div style="margin-top:12px;font-size:12px;color:#7f8c8d;">
-        Le QR code utilisé le lien permanent <span id="zone-slug-display" style="font-family:monospace;">/zone/__________</span>.<br>
+        Le QR code utilise le lien permanent <span id="zone-slug-display" style="font-family:monospace;word-break:break-all;">—</span>.<br>
         Même après une correction, les anciennes affiches continueront de rediriger vers le site.
       </div>
-
-      <!-- Informations supplémentaires -->
       <div class="info-box" style="margin-top:16px;">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-          <div>
-            <div class="label">📋 Statut</div>
-            <div class="value">__________</div>
-          </div>
-          <div>
-            <div class="label">📅 Créé le</div>
-            <div class="value">__________</div>
-          </div>
-          <div>
-            <div class="label">👤 Propriétaire</div>
-            <div class="value">__________</div>
-          </div>
-          <div>
-            <div class="label">📊 Vues</div>
-            <div class="value">__________</div>
-          </div>
+          <div><div class="label">📋 Zone</div><div class="value" id="info-zone">—</div></div>
+          <div><div class="label">👤 Propriétaire</div><div class="value" id="info-owner">—</div></div>
+          <div><div class="label">📍 Ville</div><div class="value" id="info-city">—</div></div>
+          <div><div class="label">🔗 Lien</div><div class="value" style="font-size:12px;word-break:break-all;" id="info-link">—</div></div>
         </div>
       </div>
     </div>
@@ -229,16 +150,94 @@
 </div>
 
 <script>
-  let selectedFormat = 'a5';
+  const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
+  let USER_ID = localStorage.getItem('userId');
+  let TOKEN = localStorage.getItem('token');
+  try {
+    const saved = JSON.parse(localStorage.getItem('user') || 'null');
+    if (!USER_ID && saved) USER_ID = saved.id || saved._id || '';
+    if (!TOKEN && saved && saved.token) TOKEN = saved.token;
+  } catch(e) {}
+  if (!USER_ID || !TOKEN) { window.location.href = 'login.html'; }
 
+  let selectedFormat = 'a5';
+  let zones = [];
+  let activeZoneId = localStorage.getItem('activeZoneId') || '';
+
+  function authHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    const t = localStorage.getItem('token');
+    if (t) h['Authorization'] = 'Bearer ' + t;
+    return h;
+  }
+  function normalizeZones(r) {
+    if (Array.isArray(r)) return r;
+    if (r && Array.isArray(r.zones)) return r.zones;
+    if (r && Array.isArray(r.data)) return r.data;
+    return [];
+  }
+  function getZoneLink(zoneId) {
+    return 'https://autoticket-pi.vercel.app/achat.html?zone=' + zoneId;
+  }
+  function updateQR() {
+    const zone = zones.find(z => String(z._id) === String(activeZoneId));
+    const link = activeZoneId ? getZoneLink(activeZoneId) : '';
+    const img = document.getElementById('qr-img');
+    const zoneName = zone ? (zone.nom || zone.name || 'Zone') : '__________';
+    document.getElementById('zone-name-display').textContent = zoneName;
+    document.getElementById('preview-zone').textContent = zoneName;
+    document.getElementById('preview-url').textContent = link || 'Choisis une zone pour générer le QR';
+    document.getElementById('zone-slug-display').textContent = link || '—';
+    document.getElementById('info-zone').textContent = zoneName;
+    document.getElementById('info-owner').textContent = localStorage.getItem('userName') || '—';
+    document.getElementById('info-city').textContent = zone ? (zone.location || zone.city || '—') : '—';
+    document.getElementById('info-link').textContent = link || '—';
+    if (link && img) {
+      img.src = 'https://api.qrserver.com/v1/create-qr-code/?data=' + encodeURIComponent(link) + '&size=400x400&margin=10';
+      img.alt = 'QR Code ' + zoneName;
+    }
+  }
+  async function loadZones() {
+    try {
+      let result;
+      try {
+        const r = await fetch(API_URL + '/mikrotik/zones/' + USER_ID, { headers: authHeaders() });
+        result = await r.json();
+      } catch(e) {}
+      zones = normalizeZones(result);
+      if (zones.length === 0) {
+        try {
+          const r2 = await fetch(API_URL + '/zones/' + USER_ID, { headers: authHeaders() });
+          zones = normalizeZones(await r2.json());
+        } catch(e) {}
+      }
+      const sel = document.getElementById('zone-select');
+      if (zones.length === 0) {
+        sel.innerHTML = '<option value="">Aucune zone - Crée-en une dans le dashboard</option>';
+        document.getElementById('zone-name-display').textContent = 'Aucune zone';
+        return;
+      }
+      sel.innerHTML = zones.map(z => `<option value="${z._id}">${z.nom || z.name || 'Zone'}</option>`).join('');
+      if (!activeZoneId || !zones.find(z => String(z._id) === String(activeZoneId))) {
+        activeZoneId = zones[0]._id;
+        localStorage.setItem('activeZoneId', activeZoneId);
+      }
+      sel.value = activeZoneId;
+      updateQR();
+    } catch(e) { console.error(e); }
+  }
+  function changeZone() {
+    const sel = document.getElementById('zone-select');
+    activeZoneId = sel.value;
+    localStorage.setItem('activeZoneId', activeZoneId);
+    updateQR();
+  }
   function selectFormat(format) {
     selectedFormat = format;
     document.querySelectorAll('.format-card').forEach(el => el.classList.remove('selected'));
     document.getElementById(`format-${format}`).classList.add('selected');
-
     const desc = document.getElementById('apercu-desc');
     const container = document.getElementById('preview-container');
-
     if (format === 'a5') {
       desc.textContent = 'Format A5 portrait - 148 x 210 mm';
       container.style.maxWidth = '400px';
@@ -247,38 +246,48 @@
       container.style.maxWidth = '300px';
     }
   }
-
-  function downloadPDF() { alert('📄 Téléchargement du PDF A5 en cours...'); }
-  function downloadPNG() { alert('🖼️ Téléchargement du PNG en cours...'); }
-  function downloadQR() { alert('⬛ Téléchargement du QR code en cours...'); }
-
+  function getCurrentLink() {
+    if (!activeZoneId) { alert('Choisis une zone d\'abord.'); return null; }
+    return getZoneLink(activeZoneId);
+  }
+  function downloadPDF() {
+    if (!getCurrentLink()) return;
+    window.print();
+  }
+  async function downloadPNG() {
+    const link = getCurrentLink(); if (!link) return;
+    const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?data=' + encodeURIComponent(link) + '&size=1080x1080&margin=10';
+    try {
+      const res = await fetch(qrUrl);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'autoticket-qr.png'; a.click();
+      URL.revokeObjectURL(url);
+    } catch(e) { window.open(qrUrl, '_blank'); }
+  }
+  function downloadQR() { downloadPNG(); }
   function shareLink() {
-    const url = 'https://autoticket-ne.com/zone/__________';
+    const url = getCurrentLink(); if (!url) return;
     if (navigator.share) {
-      navigator.share({ title: 'AutoTicket - WiFi', text: 'Scannez pour acheter votre ticket WiFi', url: url });
+      navigator.share({ title: 'AutoTicket - WiFi', text: 'Scannez pour acheter votre ticket WiFi', url: url }).catch(()=>{});
     } else {
-      navigator.clipboard.writeText(url);
-      alert('✅ Lien copié !');
+      navigator.clipboard.writeText(url).then(()=>alert('✅ Lien copié !'));
     }
   }
-
   function copyLink() {
-    navigator.clipboard.writeText('https://autoticket-ne.com/zone/__________');
-    alert('✅ Lien copié !');
+    const url = getCurrentLink(); if (!url) return;
+    navigator.clipboard.writeText(url).then(()=>alert('✅ Lien copié !'));
   }
-
   function logout() {
-    localStorage.removeItem('userId');
-    localStorage.removeItem('userName');
-    localStorage.removeItem('userEmail');
+    localStorage.removeItem('userId'); localStorage.removeItem('userName'); localStorage.removeItem('userEmail');
+    localStorage.removeItem('user'); localStorage.removeItem('token'); localStorage.removeItem('activeZoneId');
     window.location.href = 'login.html';
   }
-
   function init() {
     document.getElementById('sidebar-name').textContent = localStorage.getItem('userName') || '__________';
     document.getElementById('sidebar-email').textContent = localStorage.getItem('userEmail') || '__________';
+    loadZones();
   }
-
   init();
 </script>
 
