@@ -275,26 +275,21 @@ app.post('/api/products', async (req, res) => {
   }
 });
 
-app.get('/api/products/:userId', async (req, res) => {
+// ✅ Forfaits par ZONE (pour le QR client)
+app.get('/api/products/by-zone/:zoneId', async (req, res) => {
   try {
-    const products = await Product.find({ 
-      userId: req.params.userId, 
-      isActive: true 
-    });
-    res.json(products);
-  } catch (error) {
-    console.error('❌ Erreur récupération forfaits:', error);
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
-});
-
-app.delete('/api/products/:id', async (req, res) => {
-  try {
-    await Product.findByIdAndDelete(req.params.id);
-    res.json({ success: true, message: 'Forfait supprimé' });
-  } catch (error) {
-    console.error('❌ Erreur suppression forfait:', error);
-    res.status(500).json({ message: 'Erreur', error: error.message });
+    const zone = await Zone.findById(req.params.zoneId);
+    if (!zone) return res.status(404).json({ message: 'Zone introuvable' });
+    const ownerId = zone.userId || zone.ownerId || zone.owner;
+    let query = { userId: ownerId, isActive: true };
+    // Si tes produits ont un zoneId, on filtre aussi par zone
+    const all = await Product.find(query);
+    const filtered = all.filter(p => !p.zoneId || String(p.zoneId) === String(req.params.zoneId) || !p.zone);
+    // Si filtre vide mais il y a des produits, on renvoie tout (compatibilité anciens forfaits sans zone)
+    res.json(filtered.length > 0 ? filtered : all);
+  } catch (e) {
+    console.error('Erreur by-zone:', e);
+    res.status(500).json({ message: 'Erreur', error: e.message });
   }
 });
 
