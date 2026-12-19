@@ -30,9 +30,15 @@ mongoose.connect(MONGODB_URI, {
 .then(() => console.log('✅ Connecté à MongoDB Atlas'))
 .catch(err => console.log('❌ Erreur MongoDB:', err.message));
 
-const FRONTEND_URL = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
-const BACKEND_URL = (process.env.BACKEND_URL || '').replace(/\/$/, '');
-app.use(cors({ origin: FRONTEND_URL || true, credentials: true }));
+// ✅ CORRIGÉ : Valeurs par défaut + CORS qui accepte Vercel
+const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://autoticket-pi.vercel.app').replace(/\/$/, '');
+const BACKEND_URL = (process.env.BACKEND_URL || 'https://autoticket-backend-ktsj.onrender.com').replace(/\/$/, '');
+app.use(cors({
+  origin: ['https://autoticket-pi.vercel.app', FRONTEND_URL, BACKEND_URL, 'http://localhost:5500', 'http://127.0.0.1:5500'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'x-pmaafrik-signature', 'x-signature', 'x-pma-signature'],
+  credentials: true
+}));
 app.use(express.json({
   verify: (req, res, buf) => { req.rawBody = buf; }
 }));
@@ -498,7 +504,6 @@ app.post('/api/payment/initiate', async (req, res) => {
   }
 });
 
-// CORRECTION DEMANDÉE : status renvoie username + password
 app.get('/api/payment/status/:orderId', async (req, res) => {
   try {
     const order = await Order.findById(req.params.orderId);
