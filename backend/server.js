@@ -643,9 +643,11 @@ app.post('/api/payment/initiate', async (req, res) => {
       description: `AutoTicket - ${product.name}`
     }, {
       headers: {
-        'Content-Type': 'application/json',
-        'X-API-Key': PMA_PUBLIC_KEY
-      },
+    
+  'Content-Type': 'application/json',
+  'X-API-Key': PMA_SECRET,
+  'Authorization': `Bearer ${PMA_SECRET}`
+},
       timeout: 30000
     });
 
