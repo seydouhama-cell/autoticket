@@ -34,15 +34,17 @@
     .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.3s; }
     .btn-primary { background: #e67e22; color: white; }
     .btn-primary:hover { background: #d35400; }
+    .btn-primary:disabled { background: #f5b041; cursor: wait; }
     .btn-success { background: #27ae60; color: white; }
     .btn-success:hover { background: #1e8449; }
     .btn-secondary { background: #2c3e50; color: white; }
     .btn-secondary:hover { background: #1a252f; }
     .footer { text-align: center; margin-top: 16px; font-size: 13px; color: #7f8c8d; }
     .footer a { color: #e67e22; text-decoration: none; font-weight: 600; }
-    .alert { padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; font-size: 14px; }
-    .alert-success { background: #d5f5e3; color: #1a7a42; border: 1px solid #a9dfbf; }
-    .alert-error { background: #fadbd8; color: #922b21; border: 1px solid #f5b7b1; }
+    .alert { padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; font-size: 14px; display: none; }
+    .alert-success { background: #d5f5e3; color: #1a7a42; border: 1px solid #a9dfbf; display: block; }
+    .alert-error { background: #fadbd8; color: #922b21; border: 1px solid #f5b7b1; display: block; }
+    .alert-info { background: #d6eaf8; color: #1a5276; border: 1px solid #aed6f1; display: block; }
     .hidden { display: none; }
     .link-box { background: #fef9f0; border: 2px solid #f7dc6f; border-radius: 12px; padding: 16px; margin-top: 16px; text-align: center; }
     .link-box .url { font-size: 14px; font-weight: 700; color: #e67e22; font-family: monospace; word-break: break-all; }
@@ -66,28 +68,30 @@
     </div>
     <h2>📝 Créer un compte vendeur</h2>
 
-    <div class="form-group">
-      <label>Nom complet</label>
-      <input type="text" id="register-name" placeholder="Votre nom">
-    </div>
-    <div class="form-group">
-      <label>Email</label>
-      <input type="email" id="register-email" placeholder="exemple@email.com">
-    </div>
-    <div class="form-group">
-      <label>Mot de passe</label>
-      <input type="password" id="register-password" placeholder="8 caractères minimum">
-    </div>
-    <div class="form-group">
-      <label>Téléphone Mobile Money</label>
-      <input type="tel" id="register-phone" placeholder="98765432">
-    </div>
-    <div class="form-group">
-      <label>Nom de votre zone WiFi</label>
-      <input type="text" id="register-zone" placeholder="Ex: Café de la Gare">
-    </div>
+    <form id="register-form">
+      <div class="form-group">
+        <label>Nom complet</label>
+        <input type="text" id="register-name" placeholder="Votre nom" autocomplete="name" required>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="register-email" placeholder="exemple@email.com" autocomplete="email" required>
+      </div>
+      <div class="form-group">
+        <label>Mot de passe</label>
+        <input type="password" id="register-password" placeholder="8 caractères minimum" autocomplete="new-password" required>
+      </div>
+      <div class="form-group">
+        <label>Téléphone Mobile Money</label>
+        <input type="tel" id="register-phone" placeholder="98765432" autocomplete="tel" required>
+      </div>
+      <div class="form-group">
+        <label>Nom de votre zone WiFi <span style="font-weight:400;color:#95a5a6;">(optionnel - tu le créeras dans le dashboard)</span></label>
+        <input type="text" id="register-zone" placeholder="Ex: Café de la Gare">
+      </div>
 
-    <button class="btn btn-primary" id="register-btn">🚀 Créer mon compte</button>
+      <button type="submit" class="btn btn-primary" id="register-btn">🚀 Créer mon compte</button>
+    </form>
 
     <div class="footer">
       Déjà inscrit ? <a href="login.html">Connectez-vous</a>
@@ -117,19 +121,24 @@
 <script>
   const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
 
-  function showMessage(msg, type) {
-    const alert = document.getElementById('alert');
-    alert.className = `alert alert-${type}`;
-    alert.textContent = msg;
-    setTimeout(() => alert.innerHTML = '', 6000);
+  // ✅ Si déjà connecté, va direct au dashboard
+  if (localStorage.getItem('token') && localStorage.getItem('userId')) {
+    window.location.href = 'dashboard.html';
   }
 
-  document.getElementById('register-btn').onclick = async function() {
+  function showMessage(msg, type) {
+    const alert = document.getElementById('alert');
+    alert.className = 'alert alert-' + type;
+    alert.textContent = msg;
+  }
+
+  async function doRegister() {
     const name = document.getElementById('register-name').value.trim();
-    const email = document.getElementById('register-email').value.trim();
+    const email = document.getElementById('register-email').value.trim().toLowerCase();
     const password = document.getElementById('register-password').value;
     const phone = document.getElementById('register-phone').value.trim();
     const zone = document.getElementById('register-zone').value.trim();
+    const btn = document.getElementById('register-btn');
 
     if (!name || !email || !password || !phone) {
       showMessage('Veuillez remplir tous les champs.', 'error');
@@ -141,32 +150,57 @@
       return;
     }
 
+    if (phone.length < 8) {
+      showMessage('Numéro Mobile Money invalide.', 'error');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = '⏳ Création... (le serveur se réveille, 30-50 sec)';
+    showMessage('⏳ Création en cours, ne fermez pas la page...', 'info');
+
     try {
       const response = await fetch(API_URL + '/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, phone, hotspotName: zone })
+        body: JSON.stringify({ name, email, password, phone })
       });
 
       const data = await response.json();
 
-      if (response.ok) {
-        // CORRECTION 1 : on sauvegarde le TOKEN
+      if (response.ok && data.token && data.user) {
+        // ✅ CORRIGÉ : On sauvegarde TOUT ce que dashboard.html attend
         localStorage.setItem('token', data.token);
-        localStorage.setItem('userId', data.user.id);
-        localStorage.setItem('userName', data.user.name);
-        localStorage.setItem('userEmail', data.user.email);
-        // CORRECTION 2 : on ne génère plus de faux lien autoticket-ne.com
+        localStorage.setItem('userId', data.user.id || data.user._id);
+        localStorage.setItem('userName', data.user.name || name);
+        localStorage.setItem('userEmail', data.user.email || email);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        // ✅ On garde le nom de zone pour le pré-remplir dans le dashboard
+        if (zone) localStorage.setItem('pendingZoneName', zone);
         document.getElementById('form-inscription').classList.add('hidden');
         document.getElementById('page-succes').classList.remove('hidden');
         showMessage('✅ Compte créé avec succès !', 'success');
+      } else if (response.status === 409) {
+        showMessage('Cet email est déjà utilisé. Connecte-toi ou utilise un autre email.', 'error');
+        btn.disabled = false;
+        btn.textContent = '🚀 Créer mon compte';
       } else {
         showMessage(data.message || 'Erreur lors de l\'inscription.', 'error');
+        btn.disabled = false;
+        btn.textContent = '🚀 Créer mon compte';
       }
     } catch (error) {
-      showMessage('Erreur de connexion au serveur.', 'error');
+      console.error(error);
+      showMessage('Erreur de connexion au serveur. Réessaie dans 30 secondes, Render se réveille.', 'error');
+      btn.disabled = false;
+      btn.textContent = '🚀 Créer mon compte';
     }
-  };
+  }
+
+  document.getElementById('register-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    doRegister();
+  });
 </script>
 
 </body>
