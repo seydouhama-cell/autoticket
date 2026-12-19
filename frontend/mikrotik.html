@@ -7,7 +7,7 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 20px; }
-    .container { max-width: 700px; margin: 0 auto; }
+    .container { max-width: 760px; margin: 0 auto; }
     .header { background: #e67e22; color: white; padding: 20px; border-radius: 16px 16px 0 0; text-align: center; }
     .header h1 { font-size: 22px; }
     .content { background: white; padding: 24px; border-radius: 0 0 16px 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
@@ -22,8 +22,11 @@
     .btn-back:hover { background: #1a252f; }
     .note { background: #fef9f0; border-left: 4px solid #f39c12; padding: 12px; border-radius: 8px; margin: 12px 0; font-size: 14px; }
     .note strong { color: #e67e22; }
+    .danger { background: #fadbd8; border-left: 4px solid #e74c3c; padding: 12px; border-radius: 8px; margin: 12px 0; font-size: 14px; }
+    .success { background: #d5f5e3; border-left: 4px solid #27ae60; padding: 12px; border-radius: 8px; margin: 12px 0; font-size: 14px; }
     .footer { text-align: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid #e9ecef; font-size: 13px; color: #7f8c8d; }
-    .badge { background: #27ae60; color: white; padding: 2px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .form-group label { display: block; font-weight: 600; font-size: 13px; color: #2c3e50; margin-bottom: 4px; }
+    .form-group select { width: 100%; padding: 10px 14px; border: 2px solid #e0e4e8; border-radius: 12px; font-size: 14px; background: #fafbfc; }
   </style>
 </head>
 <body>
@@ -35,11 +38,19 @@
     <div class="content">
 
       <div class="note">
-        <strong>📌 Prérequis :</strong> Un routeur MikroTik avec HotSpot configuré.
-        Ce script autorise l'accès à AutoTicket et iPay avant paiement.
+        <strong>📌 Prérequis :</strong> Un routeur MikroTik avec HotSpot déjà configuré.
+        Ce script autorise l'accès à AutoTicket et PMAfrik avant paiement. Il ne crée aucun ticket, ne synchronise aucun utilisateur.
       </div>
 
-      <!-- ÉTAPE 1 -->
+      <div class="danger">
+        <strong>⚠️ Ancien script à ne plus utiliser :</strong> Si tu as déjà collé un script avec <code>autoticket-ne.com</code>, <code>31.207.34.201</code> ou <code>i-pay.money</code>, supprime-le. Ces domaines n'existent plus / ne sont plus utilisés. Utilise le nouveau script ci-dessous.
+      </div>
+
+      <div class="form-group" style="margin:16px 0;">
+        <label>Choisir une zone pour le bouton portail captif</label>
+        <select id="zone-select" onchange="updateButtonCode()"><option value="">Chargement...</option></select>
+      </div>
+
       <div class="step">
         <div style="display:flex;align-items:center;margin-bottom:8px;">
           <span class="step-number">1</span>
@@ -48,16 +59,14 @@
         <p style="color:#2c3e50;font-size:14px;">Ouvrez <strong>WinBox</strong> ou connectez-vous en <strong>SSH</strong> à votre MikroTik.</p>
       </div>
 
-      <!-- ÉTAPE 2 -->
       <div class="step">
         <div style="display:flex;align-items:center;margin-bottom:8px;">
           <span class="step-number">2</span>
           <strong>Ouvrez le terminal</strong>
         </div>
-        <p style="color:#2c3e50;font-size:14px;">Dans WinBox, allez dans <strong>Terminal</strong>. En SSH, connectez-vous et tapez <code>/terminal</code>.</p>
+        <p style="color:#2c3e50;font-size:14px;">Dans WinBox, allez dans <strong>New Terminal</strong>.</p>
       </div>
 
-      <!-- ÉTAPE 3 -->
       <div class="step">
         <div style="display:flex;align-items:center;margin-bottom:8px;">
           <span class="step-number">3</span>
@@ -68,57 +77,74 @@
         <div class="code-box" id="script-code">
 # ============================================================
 # AUTOTICKET - CONFIGURATION WALLED GARDEN
-# Autorise AutoTicket et iPay avant authentification HotSpot
+# Autorise AutoTicket + PMAfrik avant authentification HotSpot
+# Site : autoticket-pi.vercel.app
+# Backend : autoticket-backend-ktsj.onrender.com
+# Paiement : PMAfrik (PrimAfrik)
 # ============================================================
 
-# 1. NETTOYAGE DES ANCIENNES RÈGLES
-/ip hotspot walled-garden remove [find comment~"AutoTicket|iPay"]
-/ip hotspot walled-garden ip remove [find comment~"AutoTicket|iPay"]
+# 1. NETTOYAGE ANCIENNES REGLES - NE PLUS UTILISER autoticket-ne.com / iPay
+/ip hotspot walled-garden remove [find comment~"AutoTicket|iPay|autoticket-ne"]
+/ip hotspot walled-garden ip remove [find comment~"AutoTicket|iPay|autoticket-ne"]
 
-# 2. AUTOTICKET - DOMAINES
+# 2. AUTOTICKET - SITE CLIENT (Vercel)
 /ip hotspot walled-garden
-add dst-host="autoticket-ne.com" action=allow comment="AutoTicket Principal"
-add dst-host="*.autoticket-ne.com" action=allow comment="AutoTicket Sous-domaines"
+add dst-host="autoticket-pi.vercel.app" action=allow comment="AutoTicket Site"
+add dst-host="*.vercel.app" action=allow comment="AutoTicket Vercel"
 
-# 3. AUTOTICKET - VPS (31.207.34.201)
-/ip hotspot walled-garden ip
-add dst-address=31.207.34.201/32 protocol=tcp dst-port=80 action=accept comment="AutoTicket HTTP"
-add dst-address=31.207.34.201/32 protocol=tcp dst-port=443 action=accept comment="AutoTicket HTTPS"
-
-# 4. IPAY - DOMAINES
+# 3. AUTOTICKET - BACKEND (Render)
 /ip hotspot walled-garden
-add dst-host="i-pay.money" action=allow comment="iPay Principal"
-add dst-host="*.i-pay.money" action=allow comment="iPay Sous-domaines"
+add dst-host="autoticket-backend-ktsj.onrender.com" action=allow comment="AutoTicket Backend"
+add dst-host="*.onrender.com" action=allow comment="AutoTicket Render"
 
-# 5. IPAY - IP (34.204.115.196)
-/ip hotspot walled-garden ip
-add dst-address=34.204.115.196/32 protocol=tcp dst-port=80 action=accept comment="iPay HTTP"
-add dst-address=34.204.115.196/32 protocol=tcp dst-port=443 action=accept comment="iPay HTTPS"
+# 4. PMAfrik / PrimAfrik - PAIEMENT
+# Si ton checkout PMAfrik utilise un autre domaine, ajoute-le ici
+/ip hotspot walled-garden
+add dst-host="*.pma-frik.com" action=allow comment="PMAfrik"
+add dst-host="*.primafrik.com" action=allow comment="PrimAfrik"
+add dst-host="checkout.orqex.com" action=allow comment="PrimAfrik Checkout"
+add dst-host="*.orqex.com" action=allow comment="PrimAfrik Orqex"
+
+# 5. QR + IMAGES (pour que l'affiche QR s'affiche)
+/ip hotspot walled-garden
+add dst-host="api.qrserver.com" action=allow comment="QR Server"
 
 # ============================================================
 # FIN DE LA CONFIGURATION
+# Verifie dans IP -> Hotspot -> Walled Garden
 # ============================================================
         </div>
 
         <button class="btn-copy" onclick="copyScript()">📋 Copier le script</button>
       </div>
 
-      <!-- ÉTAPE 4 -->
       <div class="step">
         <div style="display:flex;align-items:center;margin-bottom:8px;">
           <span class="step-number">4</span>
           <strong>Vérifiez que tout fonctionne</strong>
         </div>
-        <p style="color:#2c3e50;font-size:14px;">Dans WinBox, allez dans <strong>IP → Hotspot → Walled Garden</strong> et vérifiez que les règles AutoTicket et iPay sont présentes.</p>
+        <p style="color:#2c3e50;font-size:14px;">Dans WinBox, allez dans <strong>IP → Hotspot → Walled Garden</strong> et vérifiez que les règles AutoTicket et PMAfrik sont présentes.</p>
+        <div class="success" style="margin-top:12px;"><strong>✅ Test :</strong> Connecte un téléphone au WiFi sans ticket, ouvre <code>https://autoticket-pi.vercel.app/achat.html</code> - la page doit s'afficher sans demander de ticket. Si elle ne s'affiche pas, le Walled Garden n'est pas bon.</div>
+      </div>
+
+      <div class="step">
+        <div style="display:flex;align-items:center;margin-bottom:8px;">
+          <span class="step-number">5</span>
+          <strong>Bouton "Acheter un ticket" dans ton portail captif (optionnel)</strong>
+        </div>
+        <p style="color:#2c3e50;font-size:14px;">Colle ce code dans ton <code>login.html</code> MikroTik, sous le formulaire de connexion. Il ouvre ta page d'achat.</p>
+        <div class="code-box" id="button-code">&lt;!-- Colle ce bouton dans login.html MikroTik --&gt;
+&lt;a href="https://autoticket-pi.vercel.app/achat.html?zone=TA_ZONE_ID" target="_blank" style="display:block;text-align:center;background:#e67e22;color:white;padding:14px;border-radius:10px;font-weight:700;text-decoration:none;margin-top:12px;"&gt;🛜 Acheter un ticket WiFi&lt;/a&gt;</div>
+        <button class="btn-copy" onclick="copyButtonCode()">📋 Copier le bouton</button>
       </div>
 
       <div class="note">
-        <strong>🔧 Personnalisation :</strong> Si vous utilisez un autre domaine ou une autre IP, modifiez les lignes correspondantes dans le script.
+        <strong>🔧 Personnalisation :</strong> Si PMAfrik te donne un autre domaine de checkout dans ton dashboard PMAfrik, ajoute une ligne : <code>/ip hotspot walled-garden add dst-host="ton-domaine-pmafrik.com" action=allow</code>
       </div>
 
       <div style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;">
         <a href="dashboard.html" class="btn-back">⬅ Retour au Dashboard</a>
-        <a href="index.html" class="btn-back" style="background:#e67e22;">🛜 Page d'achat</a>
+        <a href="achat.html" class="btn-back" style="background:#e67e22;">🛜 Page d'achat</a>
       </div>
 
     </div>
@@ -128,20 +154,62 @@ add dst-address=34.204.115.196/32 protocol=tcp dst-port=443 action=accept commen
   </div>
 
   <script>
+    const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
+    let USER_ID = localStorage.getItem('userId');
+    let zones = [];
+    let activeZoneId = localStorage.getItem('activeZoneId') || '';
+    function authHeaders() {
+      const h = { 'Content-Type': 'application/json' };
+      const t = localStorage.getItem('token');
+      if (t) h['Authorization'] = 'Bearer ' + t;
+      return h;
+    }
+    function normalizeZones(r) {
+      if (Array.isArray(r)) return r;
+      if (r && Array.isArray(r.zones)) return r.zones;
+      if (r && Array.isArray(r.data)) return r.data;
+      return [];
+    }
+    async function loadZones() {
+      const sel = document.getElementById('zone-select');
+      try {
+        let result;
+        try { const r = await fetch(API_URL + '/mikrotik/zones/' + USER_ID, { headers: authHeaders() }); result = await r.json(); } catch(e) {}
+        zones = normalizeZones(result);
+        if (zones.length === 0) {
+          try { const r2 = await fetch(API_URL + '/zones/' + USER_ID, { headers: authHeaders() }); zones = normalizeZones(await r2.json()); } catch(e) {}
+        }
+        if (zones.length === 0) { sel.innerHTML = '<option value="">Aucune zone</option>'; return; }
+        sel.innerHTML = zones.map(z => `<option value="${z._id}">${z.nom || z.name || 'Zone'}</option>`).join('');
+        if (!activeZoneId || !zones.find(z => String(z._id) === String(activeZoneId))) activeZoneId = zones[0]._id;
+        sel.value = activeZoneId;
+        updateButtonCode();
+      } catch(e) { sel.innerHTML = '<option value="">Erreur chargement zones</option>'; }
+    }
+    function updateButtonCode() {
+      const sel = document.getElementById('zone-select');
+      if (sel && sel.value) activeZoneId = sel.value;
+      const zoneId = activeZoneId || 'TA_ZONE_ID';
+      const code = `<!-- Colle ce bouton dans login.html MikroTik -->\n<a href="https://autoticket-pi.vercel.app/achat.html?zone=${zoneId}" target="_blank" style="display:block;text-align:center;background:#e67e22;color:white;padding:14px;border-radius:10px;font-weight:700;text-decoration:none;margin-top:12px;">🛜 Acheter un ticket WiFi</a>`;
+      document.getElementById('button-code').textContent = code;
+    }
     function copyScript() {
       const code = document.getElementById('script-code').textContent;
       navigator.clipboard.writeText(code).then(() => {
-        const btn = document.querySelector('.btn-copy');
+        const btn = document.querySelectorAll('.btn-copy')[0];
         btn.textContent = '✅ Copié !';
-        btn.style.background = '#27ae60';
-        setTimeout(() => {
-          btn.textContent = '📋 Copier le script';
-          btn.style.background = '#27ae60';
-        }, 2000);
-      }).catch(() => {
-        alert('Copie manuelle : sélectionnez le texte et faites Ctrl+C.');
-      });
+        setTimeout(() => { btn.textContent = '📋 Copier le script'; }, 2000);
+      }).catch(() => { alert('Copie manuelle : sélectionnez le texte et faites Ctrl+C.'); });
     }
+    function copyButtonCode() {
+      const code = document.getElementById('button-code').textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        const btn = document.querySelectorAll('.btn-copy')[1];
+        btn.textContent = '✅ Copié !';
+        setTimeout(() => { btn.textContent = '📋 Copier le bouton'; }, 2000);
+      }).catch(() => { alert('Copie manuelle : sélectionnez le texte et faites Ctrl+C.'); });
+    }
+    loadZones();
   </script>
 </body>
 </html>
