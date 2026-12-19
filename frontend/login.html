@@ -98,11 +98,13 @@
       const data = await response.json();
 
       if (response.ok) {
+        // CORRECTION : on sauvegarde le TOKEN, sinon dashboard bloque en 401
+        localStorage.setItem('token', data.token);
         localStorage.setItem('userId', data.user.id);
         localStorage.setItem('userName', data.user.name);
         localStorage.setItem('userEmail', data.user.email);
         showMessage('✅ Connexion réussie !', 'success');
-        setTimeout(() => window.location.href = 'dashboard.html', 1500);
+        setTimeout(() => window.location.href = 'dashboard.html', 800);
       } else {
         showMessage(data.message || 'Identifiants incorrects.', 'error');
       }
