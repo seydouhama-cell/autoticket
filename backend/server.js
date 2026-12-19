@@ -292,6 +292,15 @@ app.get('/api/products/by-zone/:zoneId', async (req, res) => {
     res.status(500).json({ message: 'Erreur', error: e.message });
   }
 });
+// ✅ Supprimer un forfait
+app.delete('/api/products/:id', async (req, res) => {
+  try {
+    await Product.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Forfait supprimé' });
+  } catch (e) {
+    res.status(500).json({ message: 'Erreur', error: e.message });
+  }
+});
 
 // =============================================
 // ROUTES - TICKETS
