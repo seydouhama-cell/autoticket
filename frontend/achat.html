@@ -55,8 +55,8 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 </div>
 <button class="btn btn-outline" id="back-btn">← Retour</button>
 </div>
-<div id="step-loading" class="hidden"><p style="text-align:center;padding:30px">⏳ Confirmation du paiement...</p></div>
-<div id="step-success" class="hidden" style="text-align:center"><h2>✅ Ticket reçu !</h2><div id="ticket-code">WIFI-XXXX</div><button class="btn btn-success" id="reset-btn">🔁 Nouvel achat</button></div>
+<div id="step-loading" class="hidden"><p id="loading-text" style="text-align:center;padding:30px">⏳ Confirmation du paiement...</p></div>
+<div id="step-success" class="hidden" style="text-align:center"><h2>✅ Ticket reçu !</h2><div id="ticket-code">WIFI-XXXX</div><p style="font-size:13px;color:#7f8c8d;margin:10px 0">Paiement confirmé par PMAfrik</p><button class="btn btn-success" id="reset-btn">🔁 Nouvel achat</button></div>
 <div class="footer"><p>🔒 Paiement sécurisé - Mobile Money</p></div>
 </div>
 <script>
@@ -65,7 +65,9 @@ const params=new URLSearchParams(window.location.search);
 const ZONE_ID=params.get('zone')||params.get('zoneId')||'';
 const USER_ID=params.get('user')||'';
 let selectedProductId=null;
+
 function showMessage(m,t){const a=document.getElementById('alert');a.className='alert alert-'+t;a.textContent=m;setTimeout(()=>a.innerHTML='',8000)}
+
 async function apiCall(endpoint,method,data){
   const o={method:method||'GET',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(30000)};
   if(data) o.body=JSON.stringify(data);
@@ -74,13 +76,13 @@ async function apiCall(endpoint,method,data){
   if(!r.ok) throw new Error('Erreur '+r.status+': '+await r.text());
   return await r.json();
 }
+
 async function loadProducts(){
   const c=document.getElementById('products-list');
   c.innerHTML='<p>⏳ Chargement...</p>';
   if(!ZONE_ID){c.innerHTML='<div class="alert alert-info">📭 Lien invalide, pas de zone. Scannez le nouveau QR depuis le dashboard.</div>';return;}
-  // Essaie les 2 endpoints possibles du backend
   let products=null,lastErr=null;
- const tries=[`/products/by-zone/${ZONE_ID}`,`/forfaits?zoneId=${ZONE_ID}`,`/products/${ZONE_ID}`];
+  const tries=[`/products/by-zone/${ZONE_ID}`,`/forfaits?zoneId=${ZONE_ID}`,`/products/${ZONE_ID}`];
   for(const ep of tries){
     try{ const res=await apiCall(ep,'GET'); products=Array.isArray(res)?res:(res.forfaits||res.products||res.data||[]); if(products.length>0) break; }catch(e){ lastErr=e; console.log('Essai raté',ep,e.message); }
   }
@@ -96,21 +98,80 @@ async function loadProducts(){
     c.appendChild(div);
   });
 }
+
+async function checkPaymentStatus(paymentId){
+  const tries=[`/payment/status/${paymentId}`,`/payments/${paymentId}`,`/payment/${paymentId}`,`/transactions/${paymentId}`];
+  for(const ep of tries){
+    try{
+      const r=await apiCall(ep,'GET');
+      const status=(r.status||r.payment?.status||r.transaction?.status||r.data?.status||'').toString().toLowerCase();
+      const ticketCode=r.ticket?.code||r.payment?.ticketCode||r.transaction?.ticketCode||r.ticketCode||r.data?.ticketCode||null;
+      if(status) return {status, ticketCode};
+    }catch(e){ console.log('Status essai raté',ep,e.message); }
+  }
+  return {status:'pending', ticketCode:null};
+}
+
 async function initiatePayment(type){
   const phone=document.getElementById('customer-phone').value.trim();
   if(!phone||phone.length<8){showMessage('Numéro invalide','error');return;}
   if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
+
   document.getElementById('step-payment').classList.add('hidden');
   document.getElementById('step-loading').classList.remove('hidden');
+  document.getElementById('loading-text').textContent='⏳ Création du paiement...';
+
   try{
     let endpoint='/payment/initiate';
     let payload={userId:USER_ID,zoneId:ZONE_ID,productId:selectedProductId,forfaitId:selectedProductId,customerPhone:phone,method:type};
     if(type==='amanata'||type==='myNita'){endpoint='/payment/ipay/initiate';payload.paymentType=type;}
+
     const res=await apiCall(endpoint,'POST',payload);
-    if(res.success){document.getElementById('step-loading').classList.add('hidden');document.getElementById('step-success').classList.remove('hidden');document.getElementById('ticket-code').textContent=(res.ticket&&res.ticket.code)||'WIFI-'+Math.random().toString(36).substring(2,8).toUpperCase();}
-    else throw new Error(res.message||'Paiement échoué');
-  }catch(e){showMessage('❌ '+e.message,'error');document.getElementById('step-loading').classList.add('hidden');document.getElementById('step-payment').classList.remove('hidden');}
+
+    // Si le backend renvoie déjà un ticket + succès confirmé, on l'affiche
+    const directStatus=(res.status||res.payment?.status||'').toString().toLowerCase();
+    if(res.success && (directStatus==='success'||directStatus==='paid'||directStatus==='completed'||directStatus==='reussi')){
+      const code=res.ticket?.code||res.payment?.ticketCode;
+      if(!code) throw new Error('Paiement réussi mais ticket introuvable');
+      document.getElementById('step-loading').classList.add('hidden');
+      document.getElementById('step-success').classList.remove('hidden');
+      document.getElementById('ticket-code').textContent=code;
+      return;
+    }
+
+    const paymentId=res.paymentId||res.payment?._id||res.payment?.id||res.id||res.transactionId||res.data?.paymentId||res.data?._id;
+    if(!paymentId) throw new Error(res.message||'Paiement non créé - pas de paymentId');
+
+    // MODE TEST / ATTENTE : on ne donne JAMAIS de ticket ici
+    document.getElementById('loading-text').textContent='⏳ En attente de validation Mobile Money sur ton téléphone... Ne ferme pas la page. Vérifie ton SMS / notification et valide avec ton code PIN.';
+
+    for(let i=0;i<36;i++){ // 36 x 5s = 3 min
+      await new Promise(r=>setTimeout(r,5000));
+      const {status,ticketCode}=await checkPaymentStatus(paymentId);
+      console.log('Statut paiement:',status);
+
+      if(status==='success'||status==='paid'||status==='completed'||status==='reussi'||status==='successful'){
+        if(!ticketCode) throw new Error('Paiement réussi mais ticket introuvable. Contacte le vendeur.');
+        document.getElementById('step-loading').classList.add('hidden');
+        document.getElementById('step-success').classList.remove('hidden');
+        document.getElementById('ticket-code').textContent=ticketCode;
+        return;
+      }
+      if(status==='failed'||status==='cancelled'||status==='canceled'||status==='echec'||status==='refused'){
+        throw new Error('Paiement échoué ou annulé par PMAfrik');
+      }
+      // sinon on continue d'attendre : pending / en attente / processing
+      document.getElementById('loading-text').textContent=`⏳ En attente de confirmation PMAfrik... (${i+1}/36) Ne ferme pas la page.`;
+    }
+    throw new Error('Paiement toujours en attente. Si tu as validé sur ton téléphone, attends 1 min et vérifie dans PMAfrik.');
+
+  }catch(e){
+    showMessage('❌ '+e.message,'error');
+    document.getElementById('step-loading').classList.add('hidden');
+    document.getElementById('step-payment').classList.remove('hidden');
+  }
 }
+
 document.getElementById('back-btn').onclick=()=>{document.getElementById('step-payment').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');};
 document.getElementById('reset-btn').onclick=()=>{document.getElementById('step-success').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');loadProducts();};
 document.getElementById('refresh-btn').onclick=loadProducts;
