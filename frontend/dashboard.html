@@ -36,7 +36,7 @@
     .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
     .stat-card { background: white; padding: 16px 20px; border-radius: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); border: 1px solid #e9ecef; }
     .stat-card .label { font-size: 13px; color: #7f8c8d; }
-    .stat-card .value { font-size: 26px; font-weight: 700; color: #0d1b2a; margin-top: 4px; }
+    .stat-card .value { font-size: 26px; font-weight: 700; color: #0d1a2e; margin-top: 4px; }
     .stat-card .value.orange { color: #e67e22; }
     .stat-card .value.green { color: #27ae60; }
     .stat-card .sub { font-size: 12px; color: #95a5a6; margin-top: 2px; }
@@ -188,6 +188,9 @@
 /ip hotspot walled-garden add dst-host="autoticket-ne.com" action=allow comment="AutoTicket Principal"
 /ip hotspot walled-garden add dst-host="*.autoticket-ne.com" action=allow comment="AutoTicket Sous-domaines"
 /ip hotspot walled-garden add dst-host="autoticket-backend-ktsj.onrender.com" action=allow comment="AutoTicket Backend"
+/ip hotspot walled-garden add dst-host="paiementmobileafrik.com" action=allow comment="PMAfrik Principal"
+/ip hotspot walled-garden add dst-host="*.paiementmobileafrik.com" action=allow comment="PMAfrik Sous-domaines"
+/ip hotspot walled-garden add dst-host="api.paiementmobileafrik.com" action=allow comment="PMAfrik API"
 /ip hotspot walled-garden add dst-host="i-pay.money" action=allow comment="iPay Principal"
 /ip hotspot walled-garden add dst-host="*.i-pay.money" action=allow comment="iPay Sous-domaines"
 /ip hotspot walled-garden add dst-host="api.nitacashhub.com" action=allow comment="MyNITA API"
@@ -199,14 +202,22 @@
 <script>
   const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
   const USER_ID = localStorage.getItem('userId');
-  if (!USER_ID) { window.location.href = 'register.html'; }
+  const TOKEN = localStorage.getItem('token');
+  if (!USER_ID || !TOKEN) { window.location.href = 'login.html'; }
   let activeZoneId = localStorage.getItem('activeZoneId') || '';
   function formatPrice(amount) { return Number(amount || 0).toLocaleString() + ' FCFA'; }
+  function authHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    const t = localStorage.getItem('token');
+    if (t) h['Authorization'] = 'Bearer ' + t;
+    return h;
+  }
   async function apiCall(endpoint, method, data) {
     try {
-      const options = { method: method || 'GET', headers: { 'Content-Type': 'application/json' } };
+      const options = { method: method || 'GET', headers: authHeaders() };
       if (data) options.body = JSON.stringify(data);
       const response = await fetch(API_URL + endpoint, options);
+      if (response.status === 401) { alert('Session expirée, reconnecte-toi'); localStorage.clear(); window.location.href='login.html'; throw new Error('Session expirée'); }
       if (!response.ok) throw new Error('Erreur ' + response.status);
       return await response.json();
     } catch (error) { console.error('API Error:', error); throw error; }
@@ -262,7 +273,7 @@
   }
   function getLocation() { if (!navigator.geolocation) { alert('La géolocalisation n\'est pas supportée.'); return; } navigator.geolocation.getCurrentPosition((position) => { document.getElementById('zone-lat').value = position.coords.latitude.toFixed(6); document.getElementById('zone-lng').value = position.coords.longitude.toFixed(6); alert('✅ Position détectée !'); }, (error) => { alert('Erreur: ' + error.message); }); }
   async function loadTickets() {
-    try { const endpoint = activeZoneId ? '/mikrotik/tickets/' + activeZoneId : '/tickets/' + USER_ID; const result = await apiCall(endpoint, 'GET'); const container = document.getElementById('tickets-list'); container.innerHTML = ''; if (!result.success || !result.tickets || result.tickets.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket pour cette zone</p>'; return; } const table = document.createElement('table'); table.innerHTML = '<thead><tr><th>Code</th><th>Username</th><th>Statut</th></tr></thead><tbody>' + result.tickets.map(t => '<tr><td><strong>' + t.code + '</strong></td><td>' + (t.username || t.code) + '</td><td><span class="status ' + (t.etat === 'disponible' ? 'active' : 'inactive') + '">' + (t.etat || 'disponible') + '</span></td></tr>').join('') + '</tbody>'; container.appendChild(table); } catch (error) { console.error('Erreur tickets:', error); }
+    try { const endpoint = activeZoneId ? '/mikrotik/tickets/' + activeZoneId : '/tickets/' + USER_ID; const result = await apiCall(endpoint, 'GET'); const container = document.getElementById('tickets-list'); container.innerHTML = ''; if (!result.success && !result.tickets) { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket pour cette zone</p>'; return; } const tickets = result.tickets || []; if (tickets.length===0) { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket pour cette zone</p>'; return; } const table = document.createElement('table'); table.innerHTML = '<thead><tr><th>Code</th><th>Username</th><th>Statut</th></tr></thead><tbody>' + tickets.map(t => '<tr><td><strong>' + t.code + '</strong></td><td>' + (t.username || t.code) + '</td><td><span class="status ' + (t.etat === 'disponible' ? 'active' : 'inactive') + '">' + (t.etat || 'disponible') + '</span></td></tr>').join('') + '</tbody>'; container.appendChild(table); } catch (error) { console.error('Erreur tickets:', error); }
   }
   const dropzone = document.getElementById('dropzone'); const fileInput = document.getElementById('pdf-file-input'); const productSelect = document.getElementById('ticket-product-select'); const zoneSelect = document.getElementById('ticket-zone-select');
   async function loadImportOptions() {
@@ -272,7 +283,6 @@
       if (!zoneSel) return;
       const zonesResult = await apiCall('/mikrotik/zones/' + USER_ID, 'GET');
       const zones = Array.isArray(zonesResult) ? zonesResult : (zonesResult.zones || zonesResult.data || []);
-      console.log('Zones pour import:', zones);
       if (zones.length > 0) {
         zoneSel.innerHTML = '<option value="">Sélectionner une zone</option>' + zones.map(z => `<option value="${z._id}">${z.nom || z.name || 'Zone'}</option>`).join('');
       } else {
@@ -289,8 +299,8 @@
     } catch (error) { console.error('Erreur chargement options:', error); }
   }
   fileInput.addEventListener('change', function() { if (this.files && this.files[0]) { document.querySelector('#dropzone span').textContent = '📄 ' + this.files[0].name; } });
-  document.getElementById('preview-pdf-btn').onclick = async function() { const file = fileInput.files[0]; if (!file) { alert('Veuillez sélectionner un fichier PDF.'); return; } const formData = new FormData(); formData.append('file', file); formData.append('userId', USER_ID); try { const response = await fetch(API_URL + '/tickets/preview-pdf', { method: 'POST', body: formData }); const data = await response.json(); const previewDiv = document.getElementById('pdf-preview'); const codesList = document.getElementById('codes-list'); const codesCount = document.getElementById('codes-count'); previewDiv.style.display = 'block'; codesList.innerHTML = ''; codesCount.textContent = data.detectedCodes || 0; if (data.detectedCodes > 0) { data.codes.forEach(code => { const div = document.createElement('div'); div.className = 'code-item'; div.innerHTML = '<span>' + code + '</span><span class="valid">✅ Valide</span>'; codesList.appendChild(div); }); } else { codesList.innerHTML = '<div style="color:#e74c3c;padding:8px;">⚠️ Aucun code valide trouvé</div>'; } } catch (error) { alert('Erreur: ' + error.message); } };
-  document.getElementById('import-pdf-btn').onclick = async function() { const file = fileInput.files[0]; const zoneId = zoneSelect.value; const productId = productSelect.value; if (!file) { alert('Veuillez sélectionner un fichier PDF.'); return; } if (!zoneId) { alert('Veuillez sélectionner une zone.'); return; } if (!productId) { alert('Veuillez sélectionner un forfait.'); return; } if (!confirm('Importer les tickets du PDF vers la zone sélectionnée ?')) return; const formData = new FormData(); formData.append('file', file); formData.append('userId', USER_ID); formData.append('zoneId', zoneId); formData.append('productId', productId); try { const response = await fetch(API_URL + '/tickets/import-pdf', { method: 'POST', body: formData }); const data = await response.json(); if (response.ok) { alert('✅ ' + data.imported + ' tickets importés !'); fileInput.value = ''; document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF'; document.getElementById('pdf-preview').style.display = 'none'; loadTickets(); loadStats(); } else { alert('Erreur: ' + (data.message || 'Import échoué')); } } catch (error) { alert('Erreur: ' + error.message); } };
+  document.getElementById('preview-pdf-btn').onclick = async function() { alert('ℹ️ La prévisualisation est désactivée. Cliquez directement sur "Importer PDF", les codes en double seront ignorés.'); };
+  document.getElementById('import-pdf-btn').onclick = async function() { const file = fileInput.files[0]; const zoneId = zoneSelect.value; const productId = productSelect.value; if (!file) { alert('Veuillez sélectionner un fichier PDF.'); return; } if (!zoneId) { alert('Veuillez sélectionner une zone.'); return; } if (!productId) { alert('Veuillez sélectionner un forfait.'); return; } if (!confirm('Importer les tickets du PDF vers la zone sélectionnée ?')) return; const formData = new FormData(); formData.append('file', file); formData.append('userId', USER_ID); formData.append('zoneId', zoneId); formData.append('productId', productId); try { const token = localStorage.getItem('token'); const response = await fetch(API_URL + '/tickets/import-pdf', { method: 'POST', headers: token ? { 'Authorization': 'Bearer '+token } : {}, body: formData }); const data = await response.json(); if (response.ok) { alert('✅ ' + data.imported + ' tickets importés !'); fileInput.value = ''; document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF'; document.getElementById('pdf-preview').style.display = 'none'; loadTickets(); loadStats(); } else { alert('Erreur: ' + (data.message || 'Import échoué')); } } catch (error) { alert('Erreur: ' + error.message); } };
   document.getElementById('clear-pdf-btn').onclick = function() { fileInput.value = ''; document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF'; document.getElementById('pdf-preview').style.display = 'none'; };
   async function loadVentes() { try { const data = await apiCall('/stats/' + USER_ID, 'GET'); const container = document.getElementById('ventes-list'); if (data.total && data.total.count > 0) { container.innerHTML = '<table><thead><tr><th>Total ventes</th><th>Revenu total</th></tr></thead><tbody><tr><td><strong>' + data.total.count + '</strong> tickets</td><td><strong>' + formatPrice(data.total.revenue) + '</strong></td></tr></tbody></table>'; } else { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucune vente pour le moment</p>'; } } catch (error) { console.error('Erreur ventes:', error); } }
   async function loadStats() {
@@ -304,7 +314,7 @@
       document.getElementById('stat-revenue').textContent = formatPrice(stats.total?.revenue || 0);
     } catch (error) { console.error('Erreur stats:', error); }
   }
-  async function loadSubscription() { try { const sub = await apiCall('/subscription/' + USER_ID, 'GET'); const badge = document.getElementById('status-badge'); const statusText = document.getElementById('sub-status-text'); const daysText = document.getElementById('sub-days-text'); if (sub.status === 'active') { badge.textContent = '✅ Abonnement actif'; badge.style.background = '#27ae60'; statusText.textContent = '✅ Actif'; statusText.className = 'value green'; daysText.textContent = 'Prochain renouvellement : ' + (sub.daysLeft || 0) + ' jours'; } else { badge.textContent = '⛔ Expiré'; badge.style.background = '#e74c3c'; statusText.textContent = '⛔ Expiré'; statusText.className = 'value red'; daysText.textContent = 'Veuillez renouveler'; } } catch (error) { console.error('Erreur abonnement:', error); } }
+  async function loadSubscription() { try { const sub = await apiCall('/subscription/' + USER_ID, 'GET'); const badge = document.getElementById('status-badge'); const statusText = document.getElementById('sub-status-text'); const daysText = document.getElementById('sub-days-text'); if (sub.status === 'active' || sub.status === 'trial') { badge.textContent = sub.status==='trial' ? '🟡 Essai gratuit - '+ (sub.daysLeft||7) +' jours' : '✅ Abonnement actif'; badge.style.background = '#27ae60'; statusText.textContent = sub.status==='trial' ? '🟡 Essai' : '✅ Actif'; statusText.className = 'value green'; daysText.textContent = 'Prochain renouvellement : ' + (sub.daysLeft || 0) + ' jours'; } else { badge.textContent = '⛔ Expiré'; badge.style.background = '#e74c3c'; statusText.textContent = '⛔ Expiré'; statusText.className = 'value red'; daysText.textContent = 'Veuillez renouveler'; } } catch (error) { console.error('Erreur abonnement:', error); } }
   async function loadCommissions() { try { const data = await apiCall('/commissions/' + USER_ID, 'GET'); document.getElementById('total-commission').textContent = formatPrice(data.totalCommission || 0); document.getElementById('withdrawal-count').textContent = data.count || 0; } catch (error) { console.error('Erreur commissions:', error); } }
   async function loadProducts() {
     try {
@@ -331,7 +341,7 @@
   async function loadZonesForLink() { try { const result = await apiCall('/mikrotik/zones/' + USER_ID, 'GET'); if (!result.success || !result.zones) return; const select = document.getElementById('zone-link-select'); select.innerHTML = '<option value="">Sélectionner une zone</option>'; result.zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zone.nom + ' - ' + (zone.location || 'N/A'); select.appendChild(opt); }); } catch (error) { console.error('Erreur chargement zones pour lien:', error); } }
   function showTab(tab) { document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none'); const content = document.getElementById('tab-' + tab); if (content) content.style.display = 'block'; document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active')); const menuItem = document.querySelector('.menu li[onclick*="' + tab + '"]'); if (menuItem) menuItem.classList.add('active'); const titles = { 'overview': '📊 Vue d\'ensemble', 'affiche-qr': '🖼️ Mon affiche QR', 'guide': '📖 Guide', 'faq': '❓ FAQ & aide', 'ventes': '📈 Ventes', 'forfaits': '📦 Gestion des forfaits', 'tickets': '🎫 Gestion des tickets', 'retrait': '💰 Retraits', 'parametres': '⚙️ Paramètres', 'mikrotik-config': '🛜 Configuration MikroTik' }; document.getElementById('page-title').textContent = titles[tab] || '📊 Dashboard'; if (tab === 'ventes') loadVentes(); if (tab === 'tickets') { loadTickets(); loadImportOptions(); } if (tab === 'parametres') loadZoneSettings(); if (tab === 'mikrotik-config') loadZonesForLink(); if (tab === 'affiche-qr') updateQR(); }
   function showDefaultTab() { document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none'); document.getElementById('tab-overview').style.display = 'block'; document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active')); document.querySelector('.menu li[onclick*="overview"]').classList.add('active'); }
-  function logout() { localStorage.removeItem('userId'); localStorage.removeItem('userName'); localStorage.removeItem('userEmail'); localStorage.removeItem('activeZoneId'); window.location.href = 'register.html'; }
+  function logout() { localStorage.removeItem('userId'); localStorage.removeItem('userName'); localStorage.removeItem('userEmail'); localStorage.removeItem('token'); localStorage.removeItem('activeZoneId'); window.location.href = 'login.html'; }
   async function init() { if (!USER_ID) return; document.getElementById('sidebar-name').textContent = localStorage.getItem('userName') || '__________'; document.getElementById('sidebar-email').textContent = localStorage.getItem('userEmail') || '__________'; await loadZones(); await loadStats(); await loadProducts(); await loadTickets(); await loadSubscription(); await loadCommissions(); await loadVentes(); await loadZoneSettings(); await loadZonesForLink(); await loadImportOptions(); updateQR(); showDefaultTab(); }
   init();
 </script>
