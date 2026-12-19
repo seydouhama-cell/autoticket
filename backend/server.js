@@ -1,6 +1,6 @@
 // =============================================
 // AUTOTICKET - SERVEUR CORRIGÉ AVEC PMAFRIK
-// Niger 🇳🇪 - VERSION CORRIGÉE
+// Niger 🇳🇪 - VERSION FINALE CORRIGÉE
 // =============================================
 const express = require('express');
 const mongoose = require('mongoose');
@@ -30,7 +30,6 @@ mongoose.connect(MONGODB_URI, {
 .then(() => console.log('✅ Connecté à MongoDB Atlas'))
 .catch(err => console.log('❌ Erreur MongoDB:', err.message));
 
-// --- CORRECTION 8 : CORS FERME ---
 const FRONTEND_URL = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
 const BACKEND_URL = (process.env.BACKEND_URL || '').replace(/\/$/, '');
 app.use(cors({ origin: FRONTEND_URL || true, credentials: true }));
@@ -39,18 +38,15 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: true }));
 
-// --- MIKROTIK ---
 const mikrotikRoutes = require('./mikrotik/routes');
 app.use('/api/mikrotik', mikrotikRoutes);
 
-// --- PMAFRIK ---
 const PMA_BASE_URL = (process.env.PMA_BASE_URL || 'https://paiementmobileafrik.com').replace(/\/$/, '');
 const PMA_PUBLIC_KEY = process.env.PMA_PUBLIC_KEY || '';
 const PMA_SECRET = process.env.PMA_SECRET || '';
 if (!FRONTEND_URL || !BACKEND_URL) console.warn('⚠️ FRONTEND_URL ou BACKEND_URL manquant');
 if (!PMA_PUBLIC_KEY || !PMA_SECRET) console.warn('⚠️ Clés PMAfrik manquantes');
 
-// --- UPLOAD PDF ---
 const storage = multer.memoryStorage();
 const upload = multer({
   storage,
@@ -61,7 +57,6 @@ const upload = multer({
   }
 });
 
-// --- MODELES ---
 const User = require('./models/user');
 const Product = require('./models/product');
 const Ticket = require('./models/ticket');
@@ -71,7 +66,6 @@ const Subscription = require('./models/subscription');
 const Zone = require('./models/zone');
 const Profile = require('./models/profile');
 
-// --- SERVICES ---
 const TicketsService = require('./mikrotik/tickets.service');
 const RouterOSService = require('./mikrotik/routeros.service');
 
@@ -80,7 +74,7 @@ function zoneFilterForUser(userId) {
 }
 
 // =============================================
-// AUTH JWT - CORRECTION 3
+// AUTH JWT - CORRIGÉ
 // =============================================
 function auth(req, res, next) {
   try {
@@ -94,13 +88,10 @@ function auth(req, res, next) {
     return res.status(401).json({ message: 'Token invalide' });
   }
 }
-// NOUVEAU : auth obligatoire
 function requireAuth(req, res, next) {
   if (!req.authUserId) return res.status(401).json({ message: 'Connexion requise' });
   next();
 }
-
-// CORRECTION 2 : ADMIN SECURISE
 function requireAdmin(req, res, next) {
   if (!process.env.ADMIN_KEY || req.headers['x-admin-key'] !== process.env.ADMIN_KEY) {
     return res.status(403).json({ message: 'Accès admin refusé' });
@@ -130,7 +121,6 @@ async function createMikrotikUser(userId, username, password, zoneId) {
       ssl: zone.ssl || false,
       serverHotspot: zone.serverHotspot || 'hotspot'
     });
-    // CORRECTION 7 : utilise le vrai mot de passe du ticket
     const result = await routeros.createHotspotUser(username, password || '123456', 'ticket-24h');
     return result.success;
   } catch (error) {
@@ -148,9 +138,7 @@ async function livrerTicket(order) {
     { $set: { status: 'processing' } },
     { new: true }
   );
-  if (!locked) {
-    return await Order.findById(order._id);
-  }
+  if (!locked) return await Order.findById(order._id);
   const ticket = await Ticket.findOneAndUpdate(
     { zoneId: order.zoneId, profileId: order.productId, etat: 'disponible' },
     { $set: { etat: 'reserve', dateVente: new Date(), clientPhone: order.customerPhone } },
@@ -173,14 +161,10 @@ async function livrerTicket(order) {
     await user.save();
     console.log(`💰 Vendeur crédité: +${order.amount} FCFA`);
   }
-  // CORRECTION 7 : mot de passe du ticket, pas 123456 en dur
   await createMikrotikUser(order.userId, ticket.code, ticket.password || ticket.code.substring(4,8) || '123456', order.zoneId);
   return locked;
 }
 
-// =============================================
-// ACCUEIL
-// =============================================
 app.get('/', (req, res) => {
   res.json({ message: '🚀 AutoTicket avec PMAfrik' });
 });
@@ -228,7 +212,7 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // =============================================
-// ZONES - CORRIGÉ : SECURITE PROPRIETAIRE
+// ZONES - SÉCURISÉ
 // =============================================
 app.get('/api/zones/:userId', auth, requireAuth, async (req, res) => {
   try {
@@ -337,7 +321,6 @@ app.post('/api/tickets/bulk', auth, requireAuth, async (req, res) => {
     const { userId, codes, productId, zoneId } = req.body;
     const ownerId = req.authUserId || userId;
     if (!codes || codes.length === 0) return res.status(400).json({ message: 'Aucun code' });
-    // CORRECTION 4 : profileId + zoneId + password pour que livrerTicket les trouve
     const tickets = codes.map(code => {
       const c = code.trim();
       return { userId: ownerId, zoneId: zoneId || null, code: c, productId, profileId: productId, username: c.substring(0,4), password: c.substring(4,8), etat: 'disponible', source: 'bulk' };
@@ -440,7 +423,7 @@ app.get('/api/stats/advanced/:userId/:period', auth, requireAuth, async (req, re
 });
 
 // =============================================
-// COMMISSIONS / RETRAIT - CORRECTION 1
+// COMMISSIONS / RETRAIT - CORRIGÉ
 // =============================================
 app.get('/api/commissions/:userId', auth, requireAuth, async (req, res) => {
   try {
@@ -461,7 +444,6 @@ app.post('/api/withdrawals', auth, requireAuth, async (req, res) => {
     const feeAmount = Math.round(amount*4/100);
     const commissionAmount = Math.round(amount*5/100);
     const netAmount = amount - feeAmount - commissionAmount;
-    // CORRECTION 1 : on déduit le solde tout de suite
     user.balance -= amount;
     await user.save();
     const withdrawal = new Withdrawal({ userId: ownerId, amount, feeAmount, commissionAmount, netAmount, phone, method, status: 'pending', transactionId: `WTD-${Date.now()}-${Math.floor(Math.random()*10000)}` });
@@ -516,13 +498,22 @@ app.post('/api/payment/initiate', async (req, res) => {
   }
 });
 
+// CORRECTION DEMANDÉE : status renvoie username + password
 app.get('/api/payment/status/:orderId', async (req, res) => {
   try {
     const order = await Order.findById(req.params.orderId);
     if (!order) return res.status(404).json({ message: 'Commande non trouvée' });
     if (order.status === 'paid') {
       const ticket = await Ticket.findById(order.ticketId);
-      return res.json({ status:'paid', ticket: ticket ? { code: ticket.code } : null, amount: order.amount });
+      return res.json({
+        status:'paid',
+        ticket: ticket ? {
+          code: ticket.code,
+          username: ticket.username || ticket.code?.substring(0,4),
+          password: ticket.password || ticket.code?.substring(4,8)
+        } : null,
+        amount: order.amount
+      });
     }
     if (order.status === 'failed') return res.json({ status:'failed', message:'Paiement échoué' });
     res.json({ status:'pending', message:'En attente de confirmation' });
@@ -530,7 +521,7 @@ app.get('/api/payment/status/:orderId', async (req, res) => {
 });
 
 // =============================================
-// WEBHOOK PMAFRIK - SÉCURISÉ - CORRECTION 5
+// WEBHOOK PMAFRIK - SÉCURISÉ
 // =============================================
 app.post('/api/payment/webhook-pma', async (req, res) => {
   try {
@@ -560,7 +551,6 @@ app.post('/api/payment/webhook-pma', async (req, res) => {
           if (vStatut && !['success','paid','completed','successful'].includes(vStatut)) return res.json({ ok:true, message:'Pas encore confirmé chez PMA' });
         }
       } catch(e) { console.log('⚠️ Vérif PMA échouée:', e.message); }
-      // Si c'est un abonnement, activer l'abonnement au lieu de livrer un ticket
       if (order.meta && order.meta.type === 'subscription') {
         const planDurations = { monthly:30, quarterly:90, semester:180, yearly:365 };
         const days = planDurations[order.meta.plan] || 30;
@@ -584,7 +574,7 @@ app.post('/api/payment/webhook-pma', async (req, res) => {
 app.post('/api/payment/webhook', (req,res,next)=>{ req.url='/api/payment/webhook-pma'; app.handle(req,res,next); });
 
 // =============================================
-// ABONNEMENT - CORRECTION 6 : VRAI PAIEMENT PMA
+// ABONNEMENT - VRAI PAIEMENT PMA
 // =============================================
 app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
   try {
