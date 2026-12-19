@@ -185,26 +185,10 @@
 
   <div class="container">
     <div class="stats-demo">
-      <div class="stat-demo">
-        <div class="number">24h/24</div>
-        <div class="label">Ventes automatiques</div>
-        <div class="sub">Même en votre absence</div>
-      </div>
-      <div class="stat-demo">
-        <div class="number">5</div>
-        <div class="label">Moyens de paiement</div>
-        <div class="sub">Mobile Money Niger</div>
-      </div>
-      <div class="stat-demo">
-        <div class="number">1 min</div>
-        <div class="label">Pour acheter un ticket</div>
-        <div class="sub">Paiement + code instantané</div>
-      </div>
-      <div class="stat-demo">
-        <div class="number">100%</div>
-        <div class="label">Automatique</div>
-        <div class="sub">Sans intervention</div>
-      </div>
+      <div class="stat-demo"><div class="number">24h/24</div><div class="label">Ventes automatiques</div><div class="sub">Même en votre absence</div></div>
+      <div class="stat-demo"><div class="number">5</div><div class="label">Moyens de paiement</div><div class="sub">Mobile Money Niger</div></div>
+      <div class="stat-demo"><div class="number">1 min</div><div class="label">Pour acheter un ticket</div><div class="sub">Paiement + code instantané</div></div>
+      <div class="stat-demo"><div class="number">100%</div><div class="label">Automatique</div><div class="sub">Sans intervention</div></div>
     </div>
   </div>
 
@@ -327,9 +311,9 @@
       <h2 class="section-title">💵 Des forfaits adaptés à votre activité</h2>
       <p class="section-sub">Les abonnements sont affichés clairement. Des frais de 4% sont présentés avant chaque demande de retrait.</p>
       <div class="pricing-grid">
-        <div class="price-card"><h3>1 Mois</h3><div class="plan-sub">Plan de connexion active</div><div class="price">1 600 FCFA</div><div class="period">/ 30 jours</div><ul><li>Mise en vente des tickets importés</li><li>Assistance AutoTicket</li><li>1 zone WiFi par abonnement</li><li>Suivi des ventes et du stock</li></ul><a href="register.html" class="btn-price">Choisir ce forfait</a></div>
-        <div class="price-card popular"><div class="badge-pop">⭐ Populaire</div><h3>3 Mois</h3><div class="plan-sub">Plan de connexion active</div><div class="price">4 500 FCFA</div><div class="period">/ 90 jours</div><ul><li>Mise en vente des tickets importés</li><li>Assistance AutoTicket</li><li>1 zone WiFi par abonnement</li><li>Suivi des ventes et du stock</li></ul><a href="register.html" class="btn-price">Choisir ce forfait</a></div>
-        <div class="price-card"><h3>1 An</h3><div class="plan-sub">Plan de connexion active</div><div class="price">15 000 FCFA</div><div class="period">/ 365 jours</div><ul><li>Mise en vente des tickets importés</li><li>Assistance AutoTicket</li><li>1 zone WiFi par abonnement</li><li>Suivi des ventes et du stock</li></ul><a href="register.html" class="btn-price">Choisir ce forfait</a></div>
+        <div class="price-card"><h3>1 Mois</h3><div class="plan-sub">Plan de connexion active</div><div class="price">5 000 FCFA</div><div class="period">/ 30 jours</div><ul><li>Mise en vente des tickets importés</li><li>Assistance AutoTicket</li><li>1 zone WiFi par abonnement</li><li>Suivi des ventes et du stock</li></ul><a href="register.html" class="btn-price">Choisir ce forfait</a></div>
+        <div class="price-card popular"><div class="badge-pop">⭐ Populaire</div><h3>3 Mois</h3><div class="plan-sub">Plan de connexion active</div><div class="price">13 000 FCFA</div><div class="period">/ 90 jours</div><ul><li>Mise en vente des tickets importés</li><li>Assistance AutoTicket</li><li>1 zone WiFi par abonnement</li><li>Suivi des ventes et du stock</li></ul><a href="register.html" class="btn-price">Choisir ce forfait</a></div>
+        <div class="price-card"><h3>1 An</h3><div class="plan-sub">Plan de connexion active</div><div class="price">45 000 FCFA</div><div class="period">/ 365 jours</div><ul><li>Mise en vente des tickets importés</li><li>Assistance AutoTicket</li><li>1 zone WiFi par abonnement</li><li>Suivi des ventes et du stock</li></ul><a href="register.html" class="btn-price">Choisir ce forfait</a></div>
       </div>
     </div>
   </section>
@@ -366,14 +350,12 @@
 
   <script>
     // ✅ CORRIGÉ : Plus d'ID vendeur en dur, plus d'appel /stats sans token
-    // La page d'accueil est publique, elle n'affiche que des chiffres marketing fixes
     function toggleFaq(el) {
       const item = el.parentElement;
       const wasOpen = item.classList.contains('open');
       document.querySelectorAll('.faq-item.open').forEach(i => i.classList.remove('open'));
       if (!wasOpen) item.classList.add('open');
     }
-    // ✅ Si déjà connecté, le bouton "Se connecter" devient "Dashboard"
     try {
       if (localStorage.getItem('token') && localStorage.getItem('userId')) {
         document.querySelectorAll('a[href="login.html"]').forEach(a => { a.textContent = '📊 Dashboard'; a.href = 'dashboard.html'; });
