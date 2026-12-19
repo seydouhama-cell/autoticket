@@ -60,7 +60,6 @@
 
   <div id="alert"></div>
 
-  <!-- FORMULAIRE D'INSCRIPTION -->
   <div id="form-inscription">
     <div style="text-align:center;margin-bottom:12px;">
       <span class="badge-active">✅ Abonnement actif immédiat</span>
@@ -95,22 +94,19 @@
     </div>
   </div>
 
-  <!-- PAGE SUCCÈS AVEC LIEN -->
   <div id="page-succes" class="hidden">
     <h2>🎉 Compte créé avec succès !</h2>
     <p style="text-align:center;color:#7f8c8d;font-size:14px;margin-bottom:16px;">
-      Voici votre lien de vente personnel. Partagez-le avec vos clients.
+      Ton compte est créé. Il te reste 2 étapes dans le dashboard :<br>
+      <b>1.</b> Ajouter ta zone WiFi<br>
+      <b>2.</b> Ajouter tes forfaits et tes tickets<br>
+      Après ça, tu auras ton vrai lien de vente avec QR.
     </p>
 
     <div class="link-box">
-      <div class="label">🔗 VOTRE LIEN DE VENTE</div>
-      <div class="url" id="vendeur-link">https://autoticket-ne.com/zone/__________</div>
-      <div class="label" style="margin-top:4px;">Partagez. Le client achète. Le ticket arrive.</div>
-    </div>
-
-    <div class="btn-group">
-      <button class="btn btn-primary" onclick="copierLien()">📋 Copier</button>
-      <button class="btn btn-success" onclick="partagerLien()">📤 Partager</button>
+      <div class="label">Prochaine étape</div>
+      <div class="url">Tableau de bord vendeur</div>
+      <div class="label" style="margin-top:4px;">Crée ta zone, puis copie ton lien de vente dans "Mon affiche QR"</div>
     </div>
 
     <button class="btn btn-secondary" style="margin-top:12px;" onclick="window.location.href='dashboard.html'">📊 Aller au tableau de bord</button>
@@ -128,9 +124,6 @@
     setTimeout(() => alert.innerHTML = '', 6000);
   }
 
-  // =============================================
-  // INSCRIPTION
-  // =============================================
   document.getElementById('register-btn').onclick = async function() {
     const name = document.getElementById('register-name').value.trim();
     const email = document.getElementById('register-email').value.trim();
@@ -158,21 +151,14 @@
       const data = await response.json();
 
       if (response.ok) {
-        // Sauvegarder les infos
+        // CORRECTION 1 : on sauvegarde le TOKEN
+        localStorage.setItem('token', data.token);
         localStorage.setItem('userId', data.user.id);
         localStorage.setItem('userName', data.user.name);
         localStorage.setItem('userEmail', data.user.email);
-
-        // Générer le lien
-        const slug = data.user.id.slice(-8);
-        const link = `https://autoticket-ne.com/zone/${slug}`;
-        localStorage.setItem('zoneLink', link);
-
-        // Afficher la page de succès
+        // CORRECTION 2 : on ne génère plus de faux lien autoticket-ne.com
         document.getElementById('form-inscription').classList.add('hidden');
         document.getElementById('page-succes').classList.remove('hidden');
-        document.getElementById('vendeur-link').textContent = link;
-
         showMessage('✅ Compte créé avec succès !', 'success');
       } else {
         showMessage(data.message || 'Erreur lors de l\'inscription.', 'error');
@@ -181,32 +167,6 @@
       showMessage('Erreur de connexion au serveur.', 'error');
     }
   };
-
-  // =============================================
-  // COPIER LE LIEN
-  // =============================================
-  function copierLien() {
-    const lien = document.getElementById('vendeur-link').textContent;
-    navigator.clipboard.writeText(lien);
-    alert('✅ Lien copié !');
-  }
-
-  // =============================================
-  // PARTAGER LE LIEN
-  // =============================================
-  function partagerLien() {
-    const lien = document.getElementById('vendeur-link').textContent;
-    if (navigator.share) {
-      navigator.share({
-        title: 'AutoTicket - WiFi',
-        text: 'Achetez votre ticket WiFi ici',
-        url: lien
-      });
-    } else {
-      navigator.clipboard.writeText(lien);
-      alert('✅ Lien copié !');
-    }
-  }
 </script>
 
 </body>
