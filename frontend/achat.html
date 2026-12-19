@@ -63,14 +63,15 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 const API_URL='https://autoticket-backend-ktsj.onrender.com/api';
 const params=new URLSearchParams(window.location.search);
 const ZONE_ID=params.get('zone')||params.get('zoneId')||'';
-const USER_ID=params.get('user')||'';
+const USER_ID=params.get('user')||params.get('userId')||'';
 const RETURN_ORDER_ID=params.get('orderId')||'';
 let selectedProductId=null;
+let isPaying=false;
 
 function showMessage(m,t){const a=document.getElementById('alert');a.className='alert alert-'+t;a.textContent=m;setTimeout(()=>{a.innerHTML='';a.className='';},8000)}
 
 function normalizePhone(raw){
-  let p = raw.replace(/[\s\-\(\)]/g,'');
+  let p = String(raw||'').replace(/[\s\-\(\)]/g,'');
   if(p.startsWith('+227')) return p;
   if(p.startsWith('227') && p.length===11) return '+'+p;
   if(p.length===8) return '+227'+p;
@@ -78,12 +79,15 @@ function normalizePhone(raw){
 }
 
 async function apiCall(endpoint,method,data){
-  const o={method:method||'GET',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(30000)};
+  const o={method:method||'GET',headers:{'Content-Type':'application/json'}};
   if(data) o.body=JSON.stringify(data);
   console.log('📡',API_URL+endpoint);
   const r=await fetch(API_URL+endpoint,o);
-  if(!r.ok) throw new Error('Erreur '+r.status+': '+await r.text());
-  return await r.json();
+  const text=await r.text();
+  let json={};
+  try{ json=JSON.parse(text); }catch(e){ json={message:text}; }
+  if(!r.ok) throw new Error(json.message || ('Erreur '+r.status));
+  return json;
 }
 
 async function loadProducts(){
@@ -106,7 +110,7 @@ async function loadProducts(){
       const sub=document.createElement('div'); sub.className='card-sub'; sub.textContent='⏱ Durée : '+dur;
       const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.style.marginTop='10px'; btn.textContent='Sélectionner';
       div.appendChild(title); div.appendChild(price); div.appendChild(sub); div.appendChild(btn);
-      div.onclick=()=>{selectedProductId=p._id||p.id;document.getElementById('step-products').classList.add('hidden');document.getElementById('step-payment').classList.remove('hidden');};
+      div.onclick=()=>{selectedProductId=p._id||p.id;document.querySelectorAll('.card').forEach(el=>el.classList.remove('selected'));div.classList.add('selected');document.getElementById('step-products').classList.add('hidden');document.getElementById('step-payment').classList.remove('hidden');};
       c.appendChild(div);
     });
   }catch(e){
@@ -126,14 +130,16 @@ async function pollOrder(orderId){
       const status=(r.status||'').toString().toLowerCase();
       console.log('Statut:',status,r);
       if(status==='paid'||status==='success'||status==='completed'){
-        const code=r.ticket?.code;
+        const ticket=r.ticket||null;
+        const code=ticket?.code||'';
         if(!code) throw new Error('Paiement réussi mais ticket introuvable');
-        // CORRECTION 2 : afficher utilisateur + mot de passe séparés
-        const username = code.substring(0,4);
-        const password = code.substring(4,8);
+        // ✅ CORRIGÉ : On utilise username/password du backend, pas substring
+        const username = ticket.username || (code.length>=4 ? code.substring(0,4) : code);
+        const password = ticket.password || (code.length>=8 ? code.substring(4,8) : '123456');
         document.getElementById('step-loading').classList.add('hidden');
         document.getElementById('step-success').classList.remove('hidden');
         document.getElementById('ticket-code').innerHTML = 'Utilisateur : <b>'+username+'</b><br>Mot de passe : <b>'+password+'</b><br><small style="color:#aaa;font-size:12px">Code complet : '+code+'</small>';
+        localStorage.removeItem('autoticket_orderId');
         return;
       }
       if(status==='failed'||status==='cancelled'){
@@ -156,18 +162,19 @@ async function checkReturnOrder(){
 }
 
 async function initiatePayment(type){
+  if(isPaying) return;
   const rawPhone=document.getElementById('customer-phone').value.trim();
   const phone=normalizePhone(rawPhone);
   if(!phone||phone.length<11){showMessage('Numéro invalide. Ex: 96724257','error');return;}
   if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
+  isPaying=true;
   document.getElementById('step-payment').classList.add('hidden');
   document.getElementById('step-loading').classList.remove('hidden');
   document.getElementById('loading-text').textContent='⏳ Création du paiement PMAfrik...';
   try{
-    // CORRECTION 1 : TOUT passe par /payment/initiate, même AmanaTa / MyNita
-    const payload={userId:USER_ID,zoneId:ZONE_ID,productId:selectedProductId,forfaitId:selectedProductId,customerPhone:phone,method:type,paymentType:type};
+    const payload={userId:USER_ID||undefined,zoneId:ZONE_ID,productId:selectedProductId,forfaitId:selectedProductId,customerPhone:phone,method:type,paymentType:type};
     const res=await apiCall('/payment/initiate','POST',payload);
-    if(!res.success) throw new Error(res.message||'Paiement non créé');
+    if(res.success===false) throw new Error(res.message||'Paiement non créé');
     const orderId=res.orderId||res.data?.orderId;
     const paymentUrl=res.paymentUrl||res.url||res.data?.paymentUrl;
     if(!orderId) throw new Error('Paiement créé mais sans orderId');
@@ -181,11 +188,11 @@ async function initiatePayment(type){
     showMessage('❌ '+e.message,'error');
     document.getElementById('step-loading').classList.add('hidden');
     document.getElementById('step-payment').classList.remove('hidden');
-  }
+  } finally { isPaying=false; }
 }
 
 document.getElementById('back-btn').onclick=()=>{document.getElementById('step-payment').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');};
-document.getElementById('reset-btn').onclick=()=>{document.getElementById('step-success').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');loadProducts();};
+document.getElementById('reset-btn').onclick=()=>{document.getElementById('step-success').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');selectedProductId=null;loadProducts();};
 document.getElementById('refresh-btn').onclick=loadProducts;
 loadProducts();
 </script>
