@@ -597,13 +597,23 @@ app.post('/api/withdrawals', async (req, res) => {
 
 app.post('/api/payment/initiate', async (req, res) => {
   try {
-    const { userId, productId, customerPhone } = req.body;
-
-    console.log(`📝 Paiement PMAfrik: userId=${userId}, productId=${productId}, phone=${customerPhone}`);
-
-    if (!userId || !productId || !customerPhone) {
-      return res.status(400).json({ message: 'Tous les champs sont requis' });
-    }
+   let { userId, productId, customerPhone, zoneId } = req.body;
+// ✅ Si pas de userId, on le retrouve via la zone ou le produit
+if (!userId && zoneId) {
+  try {
+    const z = await Zone.findById(zoneId);
+    if (z) userId = z.userId || z.ownerId || z.owner;
+  } catch(e){}
+}
+if (!userId && productId) {
+  try {
+    const p = await Product.findById(productId);
+    if (p) userId = p.userId;
+  } catch(e){}
+}
+if (!userId || !productId || !customerPhone) {
+  return res.status(400).json({ message: 'Tous les champs sont requis' });
+}
 
     const product = await Product.findOne({ _id: productId, userId });
     if (!product) {
