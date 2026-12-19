@@ -1,8 +1,7 @@
 // =============================================
-// AUTOTICKET - SERVEUR COMPLET AVEC PMAFRIK
+// AUTOTICKET - SERVEUR CORRIGÉ AVEC PMAFRIK
 // Niger 🇳🇪
 // =============================================
-
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -16,12 +15,13 @@ require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE-MOI-SUR-RENDER-SECRET-TRES-LONG';
 
-// =============================================
-// CONNEXION MONGODB
-// =============================================
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://seydouhama_db_user:96724257Sey@cluster0.bvwootp.mongodb.net/autoticket';
-
+const MONGODB_URI = process.env.MONGODB_URI;
+if (!MONGODB_URI) {
+  console.error('❌ MONGODB_URI manquant');
+  process.exit(1);
+}
 mongoose.connect(MONGODB_URI, {
   serverSelectionTimeoutMS: 30000,
   socketTimeoutMS: 45000,
@@ -31,46 +31,36 @@ mongoose.connect(MONGODB_URI, {
 .catch(err => console.log('❌ Erreur MongoDB:', err.message));
 
 app.use(cors());
-// Important : on garde le body brut pour vérifier la signature du webhook PMAfrik
 app.use(express.json({
   verify: (req, res, buf) => { req.rawBody = buf; }
 }));
 app.use(express.urlencoded({ extended: true }));
 
-// =============================================
-// ROUTES - MIKROTIK (NOUVELLE ARCHITECTURE)
-// =============================================
+// --- MIKROTIK ---
 const mikrotikRoutes = require('./mikrotik/routes');
 app.use('/api/mikrotik', mikrotikRoutes);
 
-// =============================================
-// CONFIGURATION PMAFRIK
-// =============================================
+// --- PMAFRIK ---
 const PMA_BASE_URL = (process.env.PMA_BASE_URL || 'https://paiementmobileafrik.com').replace(/\/$/, '');
 const PMA_PUBLIC_KEY = process.env.PMA_PUBLIC_KEY || '';
 const PMA_SECRET = process.env.PMA_SECRET || '';
-const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://ton-projet.vercel.app').replace(/\/$/, '');
-const BACKEND_URL = (process.env.BACKEND_URL || 'https://ton-projet.onrender.com').replace(/\/$/, '');
+const FRONTEND_URL = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
+const BACKEND_URL = (process.env.BACKEND_URL || '').replace(/\/$/, '');
+if (!FRONTEND_URL || !BACKEND_URL) console.warn('⚠️ FRONTEND_URL ou BACKEND_URL manquant');
+if (!PMA_PUBLIC_KEY || !PMA_SECRET) console.warn('⚠️ Clés PMAfrik manquantes');
 
-// =============================================
-// CONFIGURATION IMPORT PDF
-// =============================================
+// --- UPLOAD PDF ---
 const storage = multer.memoryStorage();
-const upload = multer({ 
-  storage: storage,
+const upload = multer({
+  storage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype === 'application/pdf') {
-      cb(null, true);
-    } else {
-      cb(new Error('Seuls les fichiers PDF sont acceptés'), false);
-    }
+    if (file.mimetype === 'application/pdf') cb(null, true);
+    else cb(new Error('Seuls les fichiers PDF sont acceptés'), false);
   }
 });
 
-// =============================================
-// MODÈLES (IMPORTÉS DEPUIS LE DOSSIER models/)
-// =============================================
+// --- MODELES ---
 const User = require('./models/user');
 const Product = require('./models/product');
 const Ticket = require('./models/ticket');
@@ -80,37 +70,51 @@ const Subscription = require('./models/subscription');
 const Zone = require('./models/zone');
 const Profile = require('./models/profile');
 
-// =============================================
-// SERVICES
-// =============================================
+// --- SERVICES ---
 const TicketsService = require('./mikrotik/tickets.service');
 const RouterOSService = require('./mikrotik/routeros.service');
 
-// =============================================
-// FONCTION - CRÉER TICKET DANS MIKROTIK
-// =============================================
+// Helper : trouver les zones d'un user (ancien + nouveau format)
+function zoneFilterForUser(userId) {
+  return { $or: [{ userId: userId }, { ownerId: userId }, { owner: userId }] };
+}
 
+// =============================================
+// AUTH JWT
+// =============================================
+function auth(req, res, next) {
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.replace('Bearer ', '');
+    if (!token) return next();
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.authUserId = decoded.id;
+    next();
+  } catch (e) {
+    return res.status(401).json({ message: 'Token invalide' });
+  }
+}
+function requireAdmin(req, res, next) {
+  if (req.headers['x-admin-key'] !== process.env.ADMIN_KEY) {
+    return res.status(403).json({ message: 'Accès admin refusé' });
+  }
+  next();
+}
+
+// =============================================
+// MIKROTIK
+// =============================================
 async function createMikrotikUser(userId, username, password, zoneId) {
   try {
     const user = await User.findById(userId);
-    if (!user) {
-      console.log('⚠️ Utilisateur non trouvé');
-      return false;
-    }
-
+    if (!user) return false;
     let zone;
-    if (zoneId) {
-      zone = await Zone.findById(zoneId);
-    } else {
-      const zones = await Zone.find({ ownerId: userId, status: 'active' });
+    if (zoneId) zone = await Zone.findById(zoneId);
+    else {
+      const zones = await Zone.find({ ...zoneFilterForUser(userId), status: 'active' });
       zone = zones[0];
     }
-
-    if (!zone) {
-      console.log('⚠️ Aucune zone active configurée');
-      return false;
-    }
-
+    if (!zone) return false;
     const routeros = new RouterOSService({
       ip: zone.ip,
       port: zone.port,
@@ -119,89 +123,83 @@ async function createMikrotikUser(userId, username, password, zoneId) {
       ssl: zone.ssl || false,
       serverHotspot: zone.serverHotspot || 'hotspot'
     });
-
-    const result = await routeros.createHotspotUser(
-      username,
-      password || '123456',
-      'ticket-24h'
-    );
-
+    const result = await routeros.createHotspotUser(username, password || '123456', 'ticket-24h');
     return result.success;
   } catch (error) {
-    console.error('❌ Erreur création ticket MikroTik:', error.message);
+    console.error('❌ Erreur MikroTik:', error.message);
     return false;
   }
 }
 
 // =============================================
-// FONCTION - LIVRER TICKET APRES PAIEMENT
+// LIVRER TICKET - ANTI DOUBLE LIVRAISON
 // =============================================
 async function livrerTicket(order) {
-  const dejaPaye = await Order.findOne({ _id: order._id, status: 'paid' });
-  if (dejaPaye) return dejaPaye;
-
-  const ticket = await Ticket.findOne({ zoneId: order.zoneId, profileId: order.productId, etat: 'disponible' });
+  const locked = await Order.findOneAndUpdate(
+    { _id: order._id, status: 'pending' },
+    { $set: { status: 'processing' } },
+    { new: true }
+  );
+  if (!locked) {
+    return await Order.findById(order._id);
+  }
+  const ticket = await Ticket.findOneAndUpdate(
+    { zoneId: order.zoneId, profileId: order.productId, etat: 'disponible' },
+    { $set: { etat: 'reserve', dateVente: new Date(), clientPhone: order.customerPhone } },
+    { new: true }
+  );
   if (!ticket) {
-    order.status = 'failed';
-    await order.save();
+    locked.status = 'failed';
+    await locked.save();
     return null;
   }
-
   ticket.etat = 'vendu';
-  ticket.dateVente = new Date();
-  ticket.clientPhone = order.customerPhone;
   ticket.usedAt = new Date();
   await ticket.save();
-
-  order.status = 'paid';
-  order.ticketId = ticket._id;
-  await order.save();
-
+  locked.status = 'paid';
+  locked.ticketId = ticket._id;
+  await locked.save();
   const user = await User.findById(order.userId);
   if (user) {
     user.balance = (user.balance || 0) + order.amount;
     await user.save();
     console.log(`💰 Vendeur crédité: +${order.amount} FCFA`);
   }
-
   await createMikrotikUser(order.userId, ticket.code, '123456', order.zoneId);
-  return order;
+  return locked;
 }
 
 // =============================================
-// ROUTES - ACCUEIL
+// ACCUEIL
 // =============================================
 app.get('/', (req, res) => {
-  res.json({ message: '🚀 AutoTicket avec PMAfrik, import PDF, MikroTik multiple et GPS !' });
+  res.json({ message: '🚀 AutoTicket avec PMAfrik' });
 });
 
 // =============================================
-// ROUTES - AUTHENTIFICATION
+// AUTH
 // =============================================
-
 app.post('/api/auth/register', async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
+    if (!name || !email || !password) return res.status(400).json({ message: 'Nom, email et mot de passe requis' });
+    const existing = await User.findOne({ email: email.toLowerCase().trim() });
+    if (existing) return res.status(409).json({ message: 'Cet email est déjà utilisé' });
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = new User({ name, email, password: hashedPassword, phone });
+    const user = new User({ name, email: email.toLowerCase().trim(), password: hashedPassword, phone });
     await user.save();
-
     const subscription = new Subscription({
       userId: user._id,
-      status: 'active',
+      status: 'trial',
       subscriptionStartDate: new Date(),
-      subscriptionEndDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      plan: 'monthly',
+      subscriptionEndDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      plan: 'trial',
       amountPaid: 0
     });
     await subscription.save();
-
-    res.status(201).json({
-      message: 'Compte créé avec succès ! Abonnement actif.',
-      user: { id: user._id, name, email, phone, balance: user.balance }
-    });
+    const token = jwt.sign({ id: user._id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    res.status(201).json({ message: 'Compte créé', token, user: { id: user._id, name, email, phone, balance: user.balance || 0 } });
   } catch (error) {
-    console.error('Erreur register:', error);
     res.status(500).json({ message: 'Erreur', error: error.message });
   }
 });
@@ -209,798 +207,406 @@ app.post('/api/auth/register', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    console.log(`🔍 Tentative de connexion pour: ${email}`);
-
-    const user = await User.findOne({ email });
-    
-    if (!user) {
-      console.log(`❌ Utilisateur non trouvé: ${email}`);
-      return res.status(401).json({ message: 'Identifiants incorrects' });
-    }
-
+    const user = await User.findOne({ email: email?.toLowerCase().trim() });
+    if (!user) return res.status(401).json({ message: 'Identifiants incorrects' });
     const isValid = await bcrypt.compare(password, user.password);
-    if (!isValid) {
-      console.log(`❌ Mot de passe incorrect pour: ${email}`);
-      return res.status(401).json({ message: 'Identifiants incorrects' });
-    }
-
-    console.log(`✅ Connexion réussie pour: ${email}`);
-    res.json({
-      message: 'Connexion réussie !',
-      user: { 
-        id: user._id, 
-        name: user.name, 
-        email: user.email, 
-        phone: user.phone, 
-        balance: user.balance || 0 
-      }
-    });
+    if (!isValid) return res.status(401).json({ message: 'Identifiants incorrects' });
+    const token = jwt.sign({ id: user._id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    res.json({ message: 'Connexion réussie !', token, user: { id: user._id, name: user.name, email: user.email, phone: user.phone, balance: user.balance || 0 } });
   } catch (error) {
-    console.error('❌ Erreur login:', error);
     res.status(500).json({ message: 'Erreur', error: error.message });
   }
 });
 
 // =============================================
-// ROUTES - FORFAITS
+// ZONES - CORRIGÉ : AFFICHE ANCIENNES + NOUVELLES
 // =============================================
+app.get('/api/zones/:userId', auth, async (req, res) => {
+  try {
+    let zones = await Zone.find(zoneFilterForUser(req.params.userId));
+    // Si aucune zone avec propriétaire, on montre aussi les zones sans propriétaire (anciennes)
+    if (zones.length === 0) {
+      const orphelines = await Zone.find({ $or: [{ userId: { $exists: false } }, { userId: null }, { ownerId: { $exists: false } }] });
+      zones = orphelines;
+    }
+    res.json(zones);
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
 
-app.post('/api/products', async (req, res) => {
+app.get('/api/zones', auth, async (req, res) => {
+  try {
+    const zones = await Zone.find({});
+    res.json(zones);
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/zones', auth, async (req, res) => {
+  try {
+    const ownerId = req.authUserId || req.body.userId || req.body.ownerId;
+    if (!ownerId) return res.status(400).json({ message: 'userId requis' });
+    const zone = new Zone({ ...req.body, userId: ownerId, ownerId: ownerId, owner: ownerId, status: req.body.status || 'active' });
+    await zone.save();
+    res.status(201).json(zone);
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.put('/api/zones/:id', auth, async (req, res) => {
+  try {
+    const zone = await Zone.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    if (!zone) return res.status(404).json({ message: 'Zone introuvable' });
+    res.json(zone);
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.delete('/api/zones/:id', auth, async (req, res) => {
+  try {
+    await Zone.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Zone supprimée' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+// =============================================
+// FORFAITS
+// =============================================
+app.post('/api/products', auth, async (req, res) => {
   try {
     const { userId, zoneId, name, price, duration, profileName } = req.body;
-    
-    if (!userId || !name || !price || !duration) {
-      return res.status(400).json({ message: 'Tous les champs sont requis' });
-    }
-
-    const product = new Product({
-      userId,
-      zoneId: zoneId || null,
-      name,
-      price,
-      duration,
-      profileName: profileName || '',
-      isActive: true
-    });
-    
+    const ownerId = req.authUserId || userId;
+    if (!ownerId || !name || !price || !duration) return res.status(400).json({ message: 'Tous les champs sont requis' });
+    const product = new Product({ userId: ownerId, zoneId: zoneId || null, name, price, duration, profileName: profileName || '', isActive: true });
     await product.save();
-    res.status(201).json({ 
-      success: true, 
-      message: 'Forfait ajouté avec succès',
-      product 
-    });
+    res.status(201).json({ success: true, message: 'Forfait ajouté', product });
   } catch (error) {
-    console.error('❌ Erreur ajout forfait:', error);
     res.status(500).json({ message: 'Erreur', error: error.message });
   }
 });
 
-// ✅ Forfaits par ZONE (pour le QR client)
 app.get('/api/products/by-zone/:zoneId', async (req, res) => {
   try {
     const zone = await Zone.findById(req.params.zoneId);
     if (!zone) return res.status(404).json({ message: 'Zone introuvable' });
     const ownerId = zone.userId || zone.ownerId || zone.owner;
-    let query = { userId: ownerId, isActive: true };
-    // Si tes produits ont un zoneId, on filtre aussi par zone
-    const all = await Product.find(query);
-    const filtered = all.filter(p => !p.zoneId || String(p.zoneId) === String(req.params.zoneId) || !p.zone);
-    // Si filtre vide mais il y a des produits, on renvoie tout (compatibilité anciens forfaits sans zone)
+    const all = await Product.find({ userId: ownerId, isActive: true });
+    const filtered = all.filter(p => !p.zoneId || String(p.zoneId) === String(req.params.zoneId));
     res.json(filtered.length > 0 ? filtered : all);
   } catch (e) {
-    console.error('Erreur by-zone:', e);
     res.status(500).json({ message: 'Erreur', error: e.message });
   }
 });
-// ✅ Supprimer un forfait
-app.delete('/api/products/:id', async (req, res) => {
+
+app.get('/api/products/:userId', auth, async (req, res) => {
   try {
+    const products = await Product.find({ userId: req.params.userId });
+    res.json(products);
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.delete('/api/products/:id', auth, async (req, res) => {
+  try {
+    const prod = await Product.findById(req.params.id);
+    if (!prod) return res.status(404).json({ message: 'Forfait introuvable' });
+    if (req.authUserId && String(prod.userId) !== String(req.authUserId)) return res.status(403).json({ message: 'Pas autorisé' });
     await Product.findByIdAndDelete(req.params.id);
     res.json({ success: true, message: 'Forfait supprimé' });
-  } catch (e) {
-    res.status(500).json({ message: 'Erreur', error: e.message });
-  }
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
 // =============================================
-// ROUTES - TICKETS
+// TICKETS
 // =============================================
-
-app.post('/api/tickets/bulk', async (req, res) => {
+app.post('/api/tickets/bulk', auth, async (req, res) => {
   try {
     const { userId, codes, productId } = req.body;
-    if (!codes || codes.length === 0) {
-      return res.status(400).json({ message: 'Aucun code' });
-    }
-    const tickets = codes.map(code => ({ userId, code: code.trim(), productId }));
+    const ownerId = req.authUserId || userId;
+    if (!codes || codes.length === 0) return res.status(400).json({ message: 'Aucun code' });
+    const tickets = codes.map(code => ({ userId: ownerId, code: code.trim(), productId }));
     const inserted = await Ticket.insertMany(tickets);
     res.json({ message: `${inserted.length} tickets importés`, tickets: inserted });
-  } catch (error) {
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+  } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
 });
 
-app.get('/api/tickets/:userId', async (req, res) => {
+app.get('/api/tickets/:userId', auth, async (req, res) => {
   try {
-    const zones = await Zone.find({ ownerId: req.params.userId });
+    if (req.authUserId && String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
+    const zones = await Zone.find(zoneFilterForUser(req.params.userId));
     const zoneIds = zones.map(z => z._id);
-    const tickets = await Ticket.find({ zoneId: { $in: zoneIds }, etat: 'disponible' });
+    // On cherche aussi les tickets sans zoneId mais avec userId (anciens)
+    const tickets = await Ticket.find({ $or: [{ zoneId: { $in: zoneIds } }, { userId: req.params.userId }], etat: 'disponible' });
     res.json({ total: tickets.length, tickets });
-  } catch (error) {
-    console.error('❌ Erreur récupération tickets:', error);
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+  } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
 });
 
 // =============================================
-// ROUTES - IMPORT PDF
+// IMPORT PDF
 // =============================================
-
-app.post('/api/tickets/import-pdf', upload.single('file'), async (req, res) => {
+app.post('/api/tickets/import-pdf', auth, upload.single('file'), async (req, res) => {
   try {
     const { userId, productId, zoneId } = req.body;
-    
-    console.log('📥 Import PDF - Début');
-    console.log('userId:', userId);
-    console.log('productId:', productId);
-    console.log('zoneId:', zoneId);
-    console.log('Fichier:', req.file ? req.file.originalname : 'Aucun fichier');
-
-    if (!req.file) {
-      return res.status(400).json({ message: 'Aucun fichier PDF envoyé' });
-    }
-
-    if (!userId || !productId || !zoneId) {
-      return res.status(400).json({ message: 'userId, productId et zoneId sont requis' });
-    }
-
+    const ownerId = req.authUserId || userId;
+    if (!req.file) return res.status(400).json({ message: 'Aucun fichier PDF envoyé' });
+    if (!ownerId || !productId || !zoneId) return res.status(400).json({ message: 'userId, productId et zoneId requis' });
     const zone = await Zone.findById(zoneId);
-    if (!zone) {
-      return res.status(404).json({ message: 'Zone non trouvée' });
-    }
-
+    if (!zone) return res.status(404).json({ message: 'Zone non trouvée' });
     const data = await pdfParse(req.file.buffer);
     const text = data.text;
-    const lines = text.split('\n').map(line => line.trim()).filter(line => line.length > 0);
-    
-    const codes = lines.filter(line => /^[a-z]{4}\d{4}$/.test(line));
-
-    if (codes.length === 0) {
-      return res.status(400).json({ 
-        message: 'Aucun code valide trouvé', 
-        preview: text.slice(0, 500) 
-      });
-    }
-
-    const tickets = codes.map(code => ({
-      userId: userId,
-      zoneId: zoneId,
-      productId: productId,
-      profileId: productId,
-      code: code,
-      username: code.substring(0, 4),
-      password: code.substring(4, 8),
-      etat: 'disponible',
-      source: 'import'
-    }));
-
-    const existingCodes = await Ticket.find({ 
-      zoneId: zoneId, 
-      code: { $in: codes } 
-    });
-    const existingSet = new Set(existingCodes.map(t => t.code));
+    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    const codes = lines.filter(l => /^[a-z]{4}\d{4}$/.test(l));
+    if (codes.length === 0) return res.status(400).json({ message: 'Aucun code valide', preview: text.slice(0, 500) });
+    const tickets = codes.map(code => ({ userId: ownerId, zoneId, productId, profileId: productId, code, username: code.substring(0, 4), password: code.substring(4, 8), etat: 'disponible', source: 'import' }));
+    const existing = await Ticket.find({ zoneId, code: { $in: codes } });
+    const existingSet = new Set(existing.map(t => t.code));
     const newTickets = tickets.filter(t => !existingSet.has(t.code));
-
-    if (newTickets.length === 0) {
-      return res.status(400).json({ message: 'Tous les codes existent déjà' });
-    }
-
+    if (newTickets.length === 0) return res.status(400).json({ message: 'Tous les codes existent déjà' });
     const inserted = await Ticket.insertMany(newTickets);
-    
-    res.json({
-      success: true,
-      message: `${inserted.length} tickets importés`,
-      total: codes.length,
-      imported: inserted.length,
-      duplicates: codes.length - newTickets.length,
-      tickets: inserted
-    });
-  } catch (error) {
-    console.error('❌ Erreur import PDF:', error);
-    res.status(500).json({ 
-      message: 'Erreur lors de l\'importation', 
-      error: error.message 
-    });
-  }
+    res.json({ success: true, message: `${inserted.length} tickets importés`, total: codes.length, imported: inserted.length, duplicates: codes.length - newTickets.length, tickets: inserted });
+  } catch (error) { res.status(500).json({ message: 'Erreur import', error: error.message }); }
 });
 
 // =============================================
-// ROUTES - STATISTIQUES
+// STATS
 // =============================================
-
-app.get('/api/stats/:userId', async (req, res) => {
+app.get('/api/stats/:userId', auth, async (req, res) => {
   try {
     const userId = req.params.userId;
+    const startToday = new Date(); startToday.setHours(0,0,0,0);
     const orders = await Order.find({ userId, status: 'paid' });
-    const userZones = await Zone.find({ ownerId: userId });
+    const todayOrders = orders.filter(o => new Date(o.createdAt) >= startToday);
+    const userZones = await Zone.find(zoneFilterForUser(userId));
     const zoneIds = userZones.map(z => z._id);
-    const tickets = await Ticket.countDocuments({ zoneId: { $in: zoneIds }, etat: 'disponible' });
+    const tickets = await Ticket.countDocuments({ $or: [{ zoneId: { $in: zoneIds } }, { userId: userId }], etat: 'disponible' });
     const user = await User.findById(userId);
     res.json({
-      today: { count: 0, revenue: 0 },
-      total: {
-        count: orders.length,
-        revenue: orders.reduce((s, o) => s + o.amount, 0)
-      },
+      today: { count: todayOrders.length, revenue: todayOrders.reduce((s,o)=>s+o.amount,0) },
+      total: { count: orders.length, revenue: orders.reduce((s,o)=>s+o.amount,0) },
       availableTickets: tickets,
       balance: user ? user.balance : 0
     });
-  } catch (error) {
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+  } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
 });
 
-app.get('/api/stats/advanced/:userId/:period', async (req, res) => {
+app.get('/api/stats/advanced/:userId/:period', auth, async (req, res) => {
   try {
     const userId = req.params.userId;
     const period = parseInt(req.params.period) || 30;
-
-    const orders = await Order.find({
-      userId: userId,
-      status: 'paid',
-      createdAt: { $gte: new Date(Date.now() - period * 24 * 60 * 60 * 1000) }
-    }).sort({ createdAt: 1 });
-
-    const days = [];
-    const labels = [];
-    const sales = [];
-    const revenues = [];
+    const orders = await Order.find({ userId, status: 'paid', createdAt: { $gte: new Date(Date.now() - period*24*60*60*1000) } }).sort({ createdAt: 1 });
+    const days = [], labels = [], sales = [], revenues = [];
     const now = new Date();
-
-    for (let i = period - 1; i >= 0; i--) {
-      const date = new Date(now);
-      date.setDate(date.getDate() - i);
-      date.setHours(0, 0, 0, 0);
-      const dateStr = date.toISOString().split('T')[0];
-      labels.push(date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }));
-      days.push(dateStr);
-      sales.push(0);
-      revenues.push(0);
+    for (let i = period-1; i >=0; i--) {
+      const date = new Date(now); date.setDate(date.getDate()-i); date.setHours(0,0,0,0);
+      days.push(date.toISOString().split('T')[0]);
+      labels.push(date.toLocaleDateString('fr-FR', { day:'2-digit', month:'short' }));
+      sales.push(0); revenues.push(0);
     }
-
     orders.forEach(order => {
-      const orderDate = new Date(order.createdAt);
-      orderDate.setHours(0, 0, 0, 0);
-      const dateStr = orderDate.toISOString().split('T')[0];
-      const index = days.indexOf(dateStr);
-      if (index !== -1) {
-        sales[index] += 1;
-        revenues[index] += order.amount;
-      }
+      const d = new Date(order.createdAt); d.setHours(0,0,0,0);
+      const idx = days.indexOf(d.toISOString().split('T')[0]);
+      if (idx !== -1) { sales[idx]+=1; revenues[idx]+=order.amount; }
     });
-
     const productStats = {};
-    orders.forEach(order => {
-      const productId = order.productId.toString();
-      if (!productStats[productId]) {
-        productStats[productId] = { count: 0, amount: 0, name: 'Forfait' };
-      }
-      productStats[productId].count += 1;
-      productStats[productId].amount += order.amount;
+    orders.forEach(o => {
+      const pid = o.productId.toString();
+      if (!productStats[pid]) productStats[pid]={count:0,amount:0};
+      productStats[pid].count+=1; productStats[pid].amount+=o.amount;
     });
-
-    const productIds = Object.keys(productStats);
-    const products = await Product.find({ _id: { $in: productIds } });
-    const productMap = {};
-    products.forEach(p => { productMap[p._id.toString()] = p.name; });
-
-    const productData = Object.keys(productStats).map(id => ({
-      name: productMap[id] || 'Forfait',
-      count: productStats[id].count,
-      amount: productStats[id].amount
-    }));
-
-    res.json({
-      labels: labels,
-      sales: sales,
-      revenues: revenues,
-      products: productData,
-      summary: {
-        totalSales: sales.reduce((a, b) => a + b, 0),
-        totalRevenue: revenues.reduce((a, b) => a + b, 0),
-        avgRevenue: revenues.length > 0 ? Math.round(revenues.reduce((a, b) => a + b, 0) / revenues.filter(r => r > 0).length || 1) : 0,
-        bestDay: sales.indexOf(Math.max(...sales)) !== -1 ? labels[sales.indexOf(Math.max(...sales))] : '-'
-      }
-    });
-
-  } catch (error) {
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+    const products = await Product.find({ _id: { $in: Object.keys(productStats) } });
+    const map={}; products.forEach(p=>map[p._id.toString()]=p.name);
+    const productData = Object.keys(productStats).map(id=>({ name: map[id]||'Forfait', count: productStats[id].count, amount: productStats[id].amount }));
+    res.json({ labels, sales, revenues, products: productData, summary: { totalSales: sales.reduce((a,b)=>a+b,0), totalRevenue: revenues.reduce((a,b)=>a+b,0), avgRevenue: 0, bestDay: labels[sales.indexOf(Math.max(...sales))]||'-' } });
+  } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
 });
 
 // =============================================
-// ROUTES - COMMISSIONS
+// COMMISSIONS / RETRAIT
 // =============================================
-
-app.get('/api/commissions/:userId', async (req, res) => {
+app.get('/api/commissions/:userId', auth, async (req, res) => {
   try {
-    const userId = req.params.userId;
-    const withdrawals = await Withdrawal.find({
-      userId: userId,
-      status: 'completed'
-    });
-
-    const totalCommission = withdrawals.reduce((sum, w) => sum + (w.commissionAmount || 0), 0);
-    const totalWithdrawn = withdrawals.reduce((sum, w) => sum + w.amount, 0);
-
-    res.json({
-      totalCommission,
-      totalWithdrawn,
-      count: withdrawals.length,
-      withdrawals: withdrawals.slice(0, 20)
-    });
-  } catch (error) {
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+    const withdrawals = await Withdrawal.find({ userId: req.params.userId, status: 'completed' });
+    res.json({ totalCommission: withdrawals.reduce((s,w)=>s+(w.commissionAmount||0),0), totalWithdrawn: withdrawals.reduce((s,w)=>s+w.amount,0), count: withdrawals.length, withdrawals: withdrawals.slice(0,20) });
+  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
-// =============================================
-// ROUTES - RETRAIT
-// =============================================
-
-app.post('/api/withdrawals', async (req, res) => {
+app.post('/api/withdrawals', auth, async (req, res) => {
   try {
     const { userId, amount, phone, method } = req.body;
-    const user = await User.findById(userId);
+    const ownerId = req.authUserId || userId;
+    const user = await User.findById(ownerId);
     if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
+    if (!amount || amount < 1000) return res.status(400).json({ message: 'Minimum 1000 FCFA' });
     if (amount > user.balance) return res.status(400).json({ message: 'Solde insuffisant' });
-
-    const feesPercent = 4;
-    const commissionPercent = 5;
-    const feeAmount = Math.round(amount * feesPercent / 100);
-    const commissionAmount = Math.round(amount * commissionPercent / 100);
+    const feeAmount = Math.round(amount*4/100);
+    const commissionAmount = Math.round(amount*5/100);
     const netAmount = amount - feeAmount - commissionAmount;
-
-    user.balance -= amount;
-    await user.save();
-
-    const withdrawal = new Withdrawal({
-      userId,
-      amount,
-      feeAmount,
-      commissionAmount,
-      netAmount,
-      phone,
-      method,
-      status: 'pending',
-      transactionId: `WTD-${Date.now()}-${Math.floor(Math.random() * 10000)}`
-    });
+    const withdrawal = new Withdrawal({ userId: ownerId, amount, feeAmount, commissionAmount, netAmount, phone, method, status: 'pending', transactionId: `WTD-${Date.now()}-${Math.floor(Math.random()*10000)}` });
     await withdrawal.save();
-
-    res.json({
-      success: true,
-      amount,
-      fees: feeAmount,
-      commission: commissionAmount,
-      netAmount,
-      newBalance: user.balance,
-      transactionId: withdrawal.transactionId
-    });
-  } catch (error) {
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+    res.json({ success: true, amount, fees: feeAmount, commission: commissionAmount, netAmount, newBalance: user.balance, transactionId: withdrawal.transactionId, message: 'Demande de retrait en attente de validation' });
+  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
 // =============================================
-// ROUTE - PAIEMENT PMAFRIK
+// PAIEMENT PMAFRIK
 // =============================================
 app.post('/api/payment/initiate', async (req, res) => {
   try {
     let { userId, productId, customerPhone, zoneId: bodyZoneId } = req.body;
-    if (!userId && bodyZoneId) {
-      try { const z = await Zone.findById(bodyZoneId); if (z) userId = z.userId || z.ownerId || z.owner; } catch(e){}
-    }
-    if (!userId && productId) {
-      try { const p = await Product.findById(productId); if (p) userId = p.userId; } catch(e){}
-    }
-    if (!userId || !productId || !customerPhone) {
-      return res.status(400).json({ message: 'Tous les champs sont requis' });
-    }
+    if (!userId && bodyZoneId) { try { const z = await Zone.findById(bodyZoneId); if (z) userId = z.userId || z.ownerId || z.owner; } catch(e){} }
+    if (!userId && productId) { try { const p = await Product.findById(productId); if (p) userId = p.userId; } catch(e){} }
+    if (!userId || !productId || !customerPhone) return res.status(400).json({ message: 'Tous les champs sont requis' });
     const product = await Product.findOne({ _id: productId, userId });
-    if (!product) {
-      return res.status(404).json({ message: 'Forfait non trouvé' });
-    }
+    if (!product) return res.status(404).json({ message: 'Forfait non trouvé' });
     const zoneId = product.zoneId;
-
-   
-    if (!zoneId) {
-      return res.status(400).json({ message: 'Aucune zone associée à ce forfait' });
-    }
-
+    if (!zoneId) return res.status(400).json({ message: 'Aucune zone associée' });
     const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
-    if (ticketDispo === 0) {
-      return res.status(400).json({ message: 'Plus de tickets disponibles pour cette zone' });
-    }
-
-    const order = new Order({
-      userId,
-      zoneId,
-      productId,
-      customerPhone,
-      amount: product.price,
-      status: 'pending',
-      transactionId: `PMA-${Date.now()}-${Math.floor(Math.random() * 10000)}`
-    });
+    if (ticketDispo === 0) return res.status(400).json({ message: 'Plus de tickets disponibles' });
+    if (!PMA_PUBLIC_KEY || !PMA_SECRET) return res.status(500).json({ message: 'Clés PMAfrik manquantes sur Render' });
+    const order = new Order({ userId, zoneId, productId, customerPhone, amount: product.price, status: 'pending', transactionId: `PMA-${Date.now()}-${Math.floor(Math.random()*10000)}` });
     await order.save();
-
     const pmaRes = await axios.post(`${PMA_BASE_URL}/api/v1/pay`, {
       amount: product.price,
       currency: 'XOF',
-      customerPhone: customerPhone,
+      customerPhone,
       callbackUrl: `${BACKEND_URL}/api/payment/webhook-pma`,
       returnUrl: `${FRONTEND_URL}/achat.html?orderId=${order._id}`,
       reference: order.transactionId,
       description: `AutoTicket - ${product.name}`
     }, {
-      headers: {
-    
-  'Content-Type': 'application/json',
-  'X-API-Key': PMA_PUBLIC_KEY,
-  'Authorization': `Bearer ${PMA_SECRET}`
-},
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': PMA_PUBLIC_KEY, 'Authorization': `Bearer ${PMA_SECRET}` },
       timeout: 30000
     });
-
     const data = pmaRes.data;
-    console.log('✅ PMAfrik réponse:', data);
-
     const paymentUrl = data.paymentUrl || data.url || data.checkoutUrl || data.data?.paymentUrl;
     const paymentId = data.id || data.paymentId || data.reference || data.data?.id;
-
     if (!paymentUrl) {
-      order.status = 'failed';
-      await order.save();
-      return res.status(500).json({ success: false, message: 'PMAfrik n’a pas renvoyé de paymentUrl', data });
+      order.status = 'failed'; await order.save();
+      return res.status(500).json({ success:false, message:'PMAfrik n’a pas renvoyé de paymentUrl', data });
     }
-
-    return res.json({
-      success: true,
-      paymentUrl,
-      paymentId,
-      orderId: order._id
-    });
-
+    order.paymentId = paymentId;
+    await order.save();
+    return res.json({ success:true, paymentUrl, paymentId, orderId: order._id });
   } catch (error) {
-    console.error('❌ Erreur PMAfrik initiate:', error.response?.data || error.message);
-    return res.status(500).json({ success: false, message: 'Erreur initiation paiement', error: error.response?.data || error.message });
+    console.error('❌ Erreur PMAfrik:', error.response?.data || error.message);
+    return res.status(500).json({ success:false, message:'Erreur initiation paiement', error: error.response?.data || error.message });
   }
 });
-
-// =============================================
-// ROUTE - STATUT DE PAIEMENT
-// =============================================
 
 app.get('/api/payment/status/:orderId', async (req, res) => {
   try {
     const order = await Order.findById(req.params.orderId);
-    if (!order) {
-      return res.status(404).json({ message: 'Commande non trouvée' });
-    }
-
+    if (!order) return res.status(404).json({ message: 'Commande non trouvée' });
     if (order.status === 'paid') {
       const ticket = await Ticket.findById(order.ticketId);
-      return res.json({
-        status: 'paid',
-        ticket: ticket ? { code: ticket.code } : null,
-        amount: order.amount
-      });
+      return res.json({ status:'paid', ticket: ticket ? { code: ticket.code } : null, amount: order.amount });
     }
-
-    if (order.status === 'failed') {
-      return res.json({ status: 'failed', message: 'Paiement échoué' });
-    }
-
-    res.json({ status: 'pending', message: 'En attente de confirmation' });
-  } catch (error) {
-    console.error('❌ Erreur vérification paiement:', error);
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+    if (order.status === 'failed') return res.json({ status:'failed', message:'Paiement échoué' });
+    res.json({ status:'pending', message:'En attente de confirmation' });
+  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
 // =============================================
-// ROUTE - WEBHOOK PMAFRIK
+// WEBHOOK PMAFRIK - SÉCURISÉ
 // =============================================
-
 app.post('/api/payment/webhook-pma', async (req, res) => {
   try {
     const signature = req.headers['x-pmaafrik-signature'];
     const raw = req.rawBody ? req.rawBody.toString() : JSON.stringify(req.body);
-
-    if (PMA_SECRET && signature) {
-      const expected = crypto.createHmac('sha256', PMA_SECRET).update(raw).digest('hex');
-      if (signature !== expected) {
-        console.log('❌ Webhook PMA signature invalide');
-        return res.status(401).send('Bad signature');
-      }
+    if (!PMA_SECRET) return res.status(500).send('Server misconfigured');
+    if (!signature) return res.status(401).send('Missing signature');
+    const expected = crypto.createHmac('sha256', PMA_SECRET).update(raw).digest('hex');
+    const sigBuf = Buffer.from(signature);
+    const expBuf = Buffer.from(expected);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return res.status(401).send('Bad signature');
     }
-
-    console.log('📩 Webhook PMA reçu:', req.body);
     const { reference, transactionId, paymentId, id, status } = req.body;
     const ref = reference || transactionId;
-
     let order = null;
     if (ref) order = await Order.findOne({ transactionId: ref });
-    if (!order && ref) order = await Order.findById(ref).catch(() => null);
-    if (!order) return res.status(404).json({ message: 'Commande non trouvée' });
-
+    if (!order && ref) order = await Order.findById(ref).catch(()=>null);
+    if (!order) return res.status(404).json({ message:'Commande non trouvée' });
     const statut = (status || req.body.paymentStatus || '').toString().toLowerCase();
-
-    if (['success', 'paid', 'completed', 'successful'].includes(statut)) {
-      // Double vérification chez PMAfrik
+    if (['success','paid','completed','successful'].includes(statut)) {
       try {
         const pid = paymentId || id;
         if (pid && pid !== ref) {
-          const verif = await axios.get(`${PMA_BASE_URL}/api/v1/payments/${pid}`, {
-            headers: {
-              'X-API-Key': PMA_PUBLIC_KEY
-            },
-            timeout: 10000
-          });
-          console.log('🔍 Vérif PMA:', verif.data);
+          const verif = await axios.get(`${PMA_BASE_URL}/api/v1/payments/${pid}`, { headers: { 'X-API-Key': PMA_PUBLIC_KEY }, timeout: 10000 });
           const vStatut = (verif.data.status || verif.data.data?.status || '').toString().toLowerCase();
-          if (vStatut && !['success', 'paid', 'completed', 'successful'].includes(vStatut)) {
-            return res.json({ ok: true, message: 'Paiement pas encore confirmé chez PMA' });
-          }
+          if (vStatut && !['success','paid','completed','successful'].includes(vStatut)) return res.json({ ok:true, message:'Pas encore confirmé chez PMA' });
         }
-      } catch (e) {
-        console.log('⚠️ Vérif PMA échouée, on se fie au webhook:', e.message);
-      }
-
+      } catch(e) { console.log('⚠️ Vérif PMA échouée:', e.message); }
       await livrerTicket(order);
-      return res.json({ success: true, message: 'Paiement confirmé' });
+      return res.json({ success:true, message:'Paiement confirmé' });
     } else {
-      order.status = 'failed';
-      await order.save();
-      return res.json({ success: false, message: 'Paiement échoué' });
+      order.status = 'failed'; await order.save();
+      return res.json({ success:false, message:'Paiement échoué' });
     }
-  } catch (error) {
-    console.error('❌ Erreur webhook PMA:', error);
-    res.status(500).json({ message: 'Erreur webhook' });
-  }
+  } catch (error) { res.status(500).json({ message:'Erreur webhook' }); }
 });
 
-// Garde l'ancien webhook pour compatibilité si PMAfrik appelle /api/payment/webhook
-app.post('/api/payment/webhook', (req, res, next) => {
-  req.url = '/api/payment/webhook-pma';
-  app.handle(req, res, next);
-});
+app.post('/api/payment/webhook', (req,res,next)=>{ req.url='/api/payment/webhook-pma'; app.handle(req,res,next); });
 
 // =============================================
-// ROUTES - ABONNEMENT
+// ABONNEMENT
 // =============================================
-app.post('/api/subscription/pay', async (req, res) => {
+app.post('/api/subscription/pay', auth, async (req, res) => {
   try {
-    const { userId, plan, phone, method, amount } = req.body;
-    const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
-
-    const planDurations = { monthly: 30, quarterly: 90, semester: 180, yearly: 365 };
-    const duration = planDurations[plan];
-    if (!duration) return res.status(400).json({ message: 'Plan invalide' });
-
-    const transactionId = `PAY-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-    const endDate = new Date();
-    endDate.setDate(endDate.getDate() + duration);
-
-    let subscription = await Subscription.findOne({ userId });
-    if (!subscription) {
-      subscription = new Subscription({ userId });
-    }
-
-    subscription.status = 'active';
-    subscription.plan = plan;
-    subscription.subscriptionStartDate = new Date();
-    subscription.subscriptionEndDate = endDate;
-    subscription.paymentMethod = method;
-    subscription.lastPaymentDate = new Date();
-    subscription.amountPaid = amount;
-    subscription.autoRenew = true;
-    await subscription.save();
-
-    res.json({
-      success: true,
-      message: `Abonnement ${plan} activé pour ${duration} jours !`,
-      transactionId,
-      endDate,
-      amount
-    });
-  } catch (error) {
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+    const { userId, plan, phone } = req.body;
+    const ownerId = req.authUserId || userId;
+    const planDurations = { monthly:30, quarterly:90, semester:180, yearly:365 };
+    const planPrices = { monthly: 5000, quarterly: 13000, semester: 24000, yearly: 45000 };
+    if (!planDurations[plan]) return res.status(400).json({ message:'Plan invalide' });
+    const order = new Order({ userId: ownerId, zoneId: null, productId: null, customerPhone: phone, amount: planPrices[plan], status:'pending', transactionId:`SUB-${Date.now()}-${Math.floor(Math.random()*10000)}`, meta: { type:'subscription', plan } });
+    await order.save();
+    return res.json({ success:true, message:'Paiement abonnement à initier via PMAfrik', orderId: order._id, amount: planPrices[plan], note:'Ne pas activer sans webhook PMA confirmé' });
+  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
-app.get('/api/subscription/:userId', async (req, res) => {
+app.get('/api/subscription/:userId', auth, async (req, res) => {
   try {
-    const subscription = await Subscription.findOne({ userId: req.params.userId });
-    if (!subscription) {
-      return res.json({ status: 'inactive', message: 'Aucun abonnement' });
-    }
-
+    const sub = await Subscription.findOne({ userId: req.params.userId });
+    if (!sub) return res.json({ status:'inactive', message:'Aucun abonnement' });
     const now = new Date();
-    let status = subscription.status;
-    let daysLeft = 0;
-
+    let status = sub.status; let daysLeft = 0;
     if (status === 'active') {
-      if (subscription.subscriptionEndDate && now > subscription.subscriptionEndDate) {
-        status = 'expired';
-        subscription.status = 'expired';
-        await subscription.save();
-      } else {
-        const diff = subscription.subscriptionEndDate - now;
-        daysLeft = Math.ceil(diff / (1000 * 60 * 60 * 24));
-      }
+      if (sub.subscriptionEndDate && now > sub.subscriptionEndDate) { status='expired'; sub.status='expired'; await sub.save(); }
+      else daysLeft = Math.ceil((sub.subscriptionEndDate - now)/(1000*60*60*24));
     }
-
-    res.json({
-      status,
-      daysLeft,
-      subscriptionEndDate: subscription.subscriptionEndDate,
-      plan: subscription.plan || 'monthly',
-      isActive: status === 'active'
-    });
-  } catch (error) {
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+    res.json({ status, daysLeft, subscriptionEndDate: sub.subscriptionEndDate, plan: sub.plan||'monthly', isActive: status==='active' });
+  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
 // =============================================
-// ROUTES ADMIN - COMMISSIONS
+// ADMIN
 // =============================================
-app.get('/api/admin/commissions/stats', async (req, res) => {
+app.get('/api/admin/commissions/stats', requireAdmin, async (req, res) => {
   try {
-    const withdrawals = await Withdrawal.find({ status: 'completed' });
-
-    if (!withdrawals || withdrawals.length === 0) {
-      return res.json({
-        totalCommission: 0,
-        totalWithdrawn: 0,
-        totalFees: 0,
-        totalRetraits: 0,
-        byMethod: {},
-        dailyData: {},
-        withdrawals: []
-      });
-    }
-
-    const totalCommission = withdrawals.reduce((sum, w) => sum + (w.commissionAmount || 0), 0);
-    const totalWithdrawn = withdrawals.reduce((sum, w) => sum + w.amount, 0);
-    const totalFees = withdrawals.reduce((sum, w) => sum + (w.feeAmount || 0), 0);
-
-    const byMethod = {};
-    withdrawals.forEach(w => {
-      if (!byMethod[w.method]) byMethod[w.method] = { count: 0, amount: 0, commission: 0 };
-      byMethod[w.method].count += 1;
-      byMethod[w.method].amount += w.amount;
-      byMethod[w.method].commission += w.commissionAmount;
-    });
-
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const dailyData = {};
-    withdrawals.filter(w => w.createdAt >= thirtyDaysAgo).forEach(w => {
-      const date = w.createdAt.toISOString().split('T')[0];
-      if (!dailyData[date]) dailyData[date] = { count: 0, commission: 0 };
-      dailyData[date].count += 1;
-      dailyData[date].commission += w.commissionAmount;
-    });
-
-    const userIds = withdrawals.map(w => w.userId);
-    const users = await User.find({ _id: { $in: userIds } });
-    const userMap = {};
-    users.forEach(u => { userMap[u._id.toString()] = u; });
-
-    const withdrawalsWithUser = withdrawals.slice(0, 50).map(w => {
-      const user = userMap[w.userId.toString()];
-      return {
-        ...w._doc,
-        userId: user ? { name: user.name, email: user.email, phone: user.phone } : null
-      };
-    });
-
-    res.json({
-      totalCommission,
-      totalWithdrawn,
-      totalFees,
-      totalRetraits: withdrawals.length,
-      byMethod,
-      dailyData,
-      withdrawals: withdrawalsWithUser
-    });
-  } catch (error) {
-    console.error('Erreur stats admin:', error);
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+    const withdrawals = await Withdrawal.find({ status:'completed' });
+    const totalCommission = withdrawals.reduce((s,w)=>s+(w.commissionAmount||0),0);
+    const totalWithdrawn = withdrawals.reduce((s,w)=>s+w.amount,0);
+    const totalFees = withdrawals.reduce((s,w)=>s+(w.feeAmount||0),0);
+    res.json({ totalCommission, totalWithdrawn, totalFees, totalRetraits: withdrawals.length, withdrawals: withdrawals.slice(0,50) });
+  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
-app.get('/api/admin/withdrawals/recent', async (req, res) => {
+app.get('/api/admin/withdrawals/recent', requireAdmin, async (req, res) => {
   try {
-    const withdrawals = await Withdrawal.find({ status: 'completed' })
-      .sort({ createdAt: -1 })
-      .limit(30)
-      .populate('userId', 'name email phone');
-    
+    const withdrawals = await Withdrawal.find({ status:'completed' }).sort({ createdAt:-1 }).limit(30).populate('userId','name email phone');
     res.json({ withdrawals });
-  } catch (error) {
-    res.status(500).json({ message: 'Erreur', error: error.message });
-  }
+  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
-// =============================================
-// ROUTE ADMIN - RETRAIT DES COMMISSIONS
-// =============================================
-app.post('/api/admin/withdraw-commission', async (req, res) => {
+app.post('/api/admin/withdraw-commission', requireAdmin, async (req, res) => {
   try {
     const { amount, phone, method } = req.body;
-
-    const withdrawals = await Withdrawal.find({ status: 'completed' });
-    const totalCommission = withdrawals.reduce((sum, w) => sum + (w.commissionAmount || 0), 0);
-
-    if (amount > totalCommission) {
-      return res.status(400).json({ 
-        success: false, 
-        message: `Solde de commissions insuffisant. Disponible : ${totalCommission} FCFA` 
-      });
-    }
-
-    if (amount < 1000) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Montant minimum : 1000 FCFA' 
-      });
-    }
-
-    if (!phone || phone.length < 8) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Numéro de téléphone valide requis' 
-      });
-    }
-
-    const transactionId = `ADMIN-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-
-    const adminWithdrawal = new Withdrawal({
-      userId: null,
-      amount: amount,
-      feeAmount: 0,
-      commissionAmount: 0,
-      netAmount: amount,
-      phone: phone,
-      method: method || 'airtelmoney',
-      status: 'completed',
-      transactionId: transactionId,
-      completedAt: new Date()
-    });
+    const withdrawals = await Withdrawal.find({ status:'completed' });
+    const totalCommission = withdrawals.reduce((s,w)=>s+(w.commissionAmount||0),0);
+    if (amount > totalCommission) return res.status(400).json({ success:false, message:`Solde insuffisant. Disponible : ${totalCommission} FCFA` });
+    if (amount < 1000) return res.status(400).json({ success:false, message:'Minimum 1000 FCFA' });
+    if (!phone || phone.length < 8) return res.status(400).json({ success:false, message:'Numéro valide requis' });
+    const adminWithdrawal = new Withdrawal({ userId:null, amount, feeAmount:0, commissionAmount: -amount, netAmount: amount, phone, method: method||'airtelmoney', status:'completed', transactionId:`ADMIN-${Date.now()}-${Math.floor(Math.random()*10000)}`, completedAt: new Date() });
     await adminWithdrawal.save();
-
-    res.json({
-      success: true,
-      message: `Retrait de ${amount} FCFA effectué vers ${phone}`,
-      transactionId,
-      remainingCommission: totalCommission - amount
-    });
-  } catch (error) {
-    console.error('Erreur retrait admin:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Erreur serveur', 
-      error: error.message 
-    });
-  }
+    res.json({ success:true, message:`Retrait de ${amount} FCFA vers ${phone}`, transactionId: adminWithdrawal.transactionId, remainingCommission: totalCommission - amount });
+  } catch (e) { res.status(500).json({ success:false, message:'Erreur serveur', error:e.message }); }
 });
 
-// =============================================
-// LANCEMENT DU SERVEUR
-// =============================================
 app.listen(PORT, () => {
   console.log(`🚀 AutoTicket sur http://localhost:${PORT}`);
 });
