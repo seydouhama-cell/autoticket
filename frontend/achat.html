@@ -80,7 +80,7 @@ async function loadProducts(){
   if(!ZONE_ID){c.innerHTML='<div class="alert alert-info">📭 Lien invalide, pas de zone. Scannez le nouveau QR depuis le dashboard.</div>';return;}
   // Essaie les 2 endpoints possibles du backend
   let products=null,lastErr=null;
-  const tries=[`/forfaits?zoneId=${ZONE_ID}`,`/forfaits?zone=${ZONE_ID}`,`/products/${ZONE_ID}`,`/products?zoneId=${ZONE_ID}`,`/zones/${ZONE_ID}/forfaits`];
+ const tries=[`/products/by-zone/${ZONE_ID}`,`/forfaits?zoneId=${ZONE_ID}`,`/products/${ZONE_ID}`];
   for(const ep of tries){
     try{ const res=await apiCall(ep,'GET'); products=Array.isArray(res)?res:(res.forfaits||res.products||res.data||[]); if(products.length>0) break; }catch(e){ lastErr=e; console.log('Essai raté',ep,e.message); }
   }
