@@ -37,7 +37,7 @@
     .withdraw-section h2 { font-size: 18px; margin-bottom: 16px; border-left: 4px solid #27ae60; padding-left: 12px; }
     .withdraw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .withdraw-grid .form-group label { display: block; font-size: 13px; font-weight: 600; color: #2c3e50; margin-bottom: 4px; }
-    .withdraw-grid .form-group input { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; transition: 0.3s; }
+    .withdraw-grid .form-group input, .withdraw-grid .form-group select { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; transition: 0.3s; }
     .withdraw-grid .form-group input:focus { border-color: #27ae60; outline: none; box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.15); }
     .btn-withdraw { padding: 12px 32px; border: none; border-radius: 30px; background: #27ae60; color: white; font-weight: 700; font-size: 15px; cursor: pointer; transition: 0.3s; margin-top: 8px; }
     .btn-withdraw:hover { background: #1e8449; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(39, 174, 96, 0.3); }
@@ -45,15 +45,8 @@
     .withdraw-info { font-size: 13px; color: #7f8c8d; margin-top: 8px; }
     .btn-back { background: #2c3e50; color: white; border: none; padding: 10px 24px; border-radius: 30px; font-weight: 600; cursor: pointer; transition: 0.3s; text-decoration: none; display: inline-block; }
     .btn-back:hover { background: #1a252f; }
-    @media (max-width: 768px) {
-      .stats-grid { grid-template-columns: 1fr 1fr; }
-      .chart-grid { grid-template-columns: 1fr; }
-      .withdraw-grid { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 480px) {
-      .stats-grid { grid-template-columns: 1fr; }
-      .header { flex-direction: column; text-align: center; }
-    }
+    @media (max-width: 768px) { .stats-grid { grid-template-columns: 1fr 1fr; } .chart-grid { grid-template-columns: 1fr; } .withdraw-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { .stats-grid { grid-template-columns: 1fr; } .header { flex-direction: column; text-align: center; } }
   </style>
 </head>
 <body>
@@ -66,6 +59,7 @@
     <div style="display:flex;gap:12px;flex-wrap:wrap;">
       <span class="badge">💰 Commissions</span>
       <a href="dashboard.html" class="btn-back">⬅ Retour</a>
+      <button class="btn-back" style="background:#e74c3c;" onclick="logoutAdmin()">🚪 Quitter Admin</button>
     </div>
   </div>
   <div class="stats-grid" id="stats-grid">
@@ -76,13 +70,14 @@
   </div>
   <div class="withdraw-section" id="withdrawSection">
     <h2>💰 Retirer mes commissions</h2>
-    <p style="color:#7f8c8d;font-size:14px;margin-bottom:16px;">Vous pouvez retirer vos commissions (5%) sur votre compte Mobile Money. Montant minimum : <strong>1 000 FCFA</strong></p>
+    <p style="color:#7f8c8d;font-size:14px;margin-bottom:16px;">Vous pouvez enregistrer un retrait de vos commissions (5%) vers votre compte Mobile Money. Montant minimum : <strong>1 000 FCFA</strong></p>
     <div class="withdraw-grid">
       <div class="form-group"><label for="admin-withdraw-amount">Montant (FCFA)</label><input type="number" id="admin-withdraw-amount" placeholder="Ex: 5000" min="1000"></div>
       <div class="form-group"><label for="admin-withdraw-phone">Numéro Mobile Money</label><input type="tel" id="admin-withdraw-phone" placeholder="Ex: 98765432"></div>
+      <div class="form-group"><label for="admin-withdraw-method">Méthode</label><select id="admin-withdraw-method"><option value="airtelmoney">Airtel Money</option><option value="orangemoney">Orange Money</option><option value="moov">Moov Flooz</option><option value="myNita">MyNita</option><option value="amanata">AmanaTa</option></select></div>
     </div>
-    <button class="btn-withdraw" id="admin-withdraw-btn">📤 Retirer mes commissions</button>
-    <div class="withdraw-info" id="withdrawInfo">💡 Le retrait est immédiat vers votre compte Mobile Money.</div>
+    <button class="btn-withdraw" id="admin-withdraw-btn">📤 Enregistrer le retrait</button>
+    <div class="withdraw-info" id="withdrawInfo">💡 Le retrait est enregistré dans la base, puis tu envoies l'argent manuellement via Mobile Money.</div>
   </div>
   <div class="chart-section">
     <h2>📈 Évolution des commissions</h2>
@@ -91,11 +86,6 @@
   <div class="table-wrap"><h2>📋 Derniers retraits</h2><div id="withdrawals-table"><p style="color:#7f8c8d;text-align:center;padding:20px;">Chargement...</p></div></div>
 </div>
 <script>
-  // =============================================
-  // PROTECTION ADMIN - CORRIGÉE
-  // Plus de mot de passe en dur dans le code !
-  // On utilise la vraie ADMIN_KEY de Render
-  // =============================================
   const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
   let ADMIN_KEY = sessionStorage.getItem('adminKey') || '';
   if (!ADMIN_KEY) {
@@ -106,13 +96,20 @@
   function adminHeaders() {
     return { 'Content-Type': 'application/json', 'x-admin-key': ADMIN_KEY };
   }
+  function logoutAdmin() {
+    sessionStorage.removeItem('adminKey');
+    window.location.href = 'dashboard.html';
+  }
   let commissionChart = null;
   let methodChart = null;
   function formatPrice(amount) { return Number(amount||0).toLocaleString() + ' FCFA'; }
+  function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
   async function loadAdminStats() {
     try {
       const response = await fetch(`${API_URL}/admin/commissions/stats`, { headers: adminHeaders() });
-      if (response.status === 403) { alert('❌ Clé admin incorrecte !'); sessionStorage.removeItem('adminKey'); window.location.href='dashboard.html'; return { totalCommission: 0 }; }
+      if (response.status === 403 || response.status === 401) { alert('❌ Clé admin incorrecte !'); sessionStorage.removeItem('adminKey'); window.location.href='dashboard.html'; return { totalCommission: 0, withdrawals: [] }; }
+      if (!response.ok) throw new Error('Erreur ' + response.status);
       const data = await response.json();
       document.getElementById('stat-commission').textContent = formatPrice(data.totalCommission || 0);
       document.getElementById('stat-retraits').textContent = data.totalRetraits || 0;
@@ -120,30 +117,46 @@
       document.getElementById('stat-fees').textContent = formatPrice(data.totalFees || 0);
       const totalCommission = data.totalCommission || 0;
       const infoEl = document.getElementById('withdrawInfo');
-      if (infoEl) infoEl.innerHTML = `💰 Solde disponible : <strong>${formatPrice(totalCommission)}</strong> — Retrait immédiat vers Mobile Money.`;
-      if (data.dailyData) {
-        const dates = Object.keys(data.dailyData).sort();
-        const commissions = dates.map(d => data.dailyData[d].commission);
-        const counts = dates.map(d => data.dailyData[d].count);
-        const ctx = document.getElementById('commissionChart').getContext('2d');
-        if (commissionChart) commissionChart.destroy();
-        commissionChart = new Chart(ctx, { type: 'bar', data: { labels: dates.map(d => d.slice(5)), datasets: [{ label: 'Commissions (FCFA)', data: commissions, backgroundColor: 'rgba(230, 126, 34, 0.7)', borderColor: '#e67e22', borderWidth: 2, borderRadius: 4, order: 1 }, { label: 'Nombre de retraits', data: counts, type: 'line', borderColor: '#27ae60', borderWidth: 3, pointBackgroundColor: '#27ae60', pointRadius: 4, tension: 0.3, fill: false, order: 0 }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 12 } } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } } });
-      }
-      if (data.byMethod) {
-        const methods = Object.keys(data.byMethod);
-        const commissions = methods.map(m => data.byMethod[m].commission);
+      if (infoEl) infoEl.innerHTML = `💰 Solde disponible : <strong>${formatPrice(totalCommission)}</strong> — Retrait enregistré, puis envoi manuel via Mobile Money.`;
+
+      const withdrawals = data.withdrawals || [];
+
+      // ✅ CORRIGÉ : On calcule dailyData et byMethod nous-mêmes, le backend ne les renvoie pas
+      const dailyData = {};
+      const byMethod = {};
+      withdrawals.forEach(w => {
+        const d = new Date(w.createdAt).toISOString().split('T')[0];
+        if (!dailyData[d]) dailyData[d] = { commission: 0, count: 0 };
+        dailyData[d].commission += (w.commissionAmount || 0);
+        dailyData[d].count += 1;
+        const m = w.method || 'N/A';
+        if (!byMethod[m]) byMethod[m] = { commission: 0 };
+        byMethod[m].commission += (w.commissionAmount || 0);
+      });
+
+      const dates = Object.keys(dailyData).sort().slice(-14);
+      const commissions = dates.map(d => dailyData[d].commission);
+      const counts = dates.map(d => dailyData[d].count);
+      const ctx = document.getElementById('commissionChart').getContext('2d');
+      if (commissionChart) commissionChart.destroy();
+      commissionChart = new Chart(ctx, { type: 'bar', data: { labels: dates.map(d => d.slice(5)), datasets: [{ label: 'Commissions (FCFA)', data: commissions, backgroundColor: 'rgba(230, 126, 34, 0.7)', borderColor: '#e67e22', borderWidth: 2, borderRadius: 4, order: 1 }, { label: 'Nombre de retraits', data: counts, type: 'line', borderColor: '#27ae60', borderWidth: 3, pointBackgroundColor: '#27ae60', pointRadius: 4, tension: 0.3, fill: false, order: 0 }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 12 } } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } } });
+
+      const methods = Object.keys(byMethod);
+      if (methods.length > 0) {
+        const mCommissions = methods.map(m => byMethod[m].commission);
         const colors = ['#e67e22', '#f39c12', '#27ae60', '#3498db', '#9b59b6'];
         const ctx2 = document.getElementById('methodChart').getContext('2d');
         if (methodChart) methodChart.destroy();
-        methodChart = new Chart(ctx2, { type: 'doughnut', data: { labels: methods, datasets: [{ data: commissions, backgroundColor: colors.slice(0, methods.length), borderWidth: 2, borderColor: '#fff' }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, boxWidth: 10, padding: 8 } } } } });
+        methodChart = new Chart(ctx2, { type: 'doughnut', data: { labels: methods, datasets: [{ data: mCommissions, backgroundColor: colors.slice(0, methods.length), borderWidth: 2, borderColor: '#fff' }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, boxWidth: 10, padding: 8 } } } } });
       }
+
       const tableContainer = document.getElementById('withdrawals-table');
-      if (data.withdrawals && data.withdrawals.length > 0) {
+      if (withdrawals.length > 0) {
         let html = `<table><thead><tr><th>Date</th><th>Vendeur</th><th>Montant</th><th>Commission (5%)</th><th>Net</th><th>Méthode</th><th>Statut</th></tr></thead><tbody>`;
-        data.withdrawals.slice(0, 20).forEach(w => {
+        withdrawals.slice(0, 20).forEach(w => {
           const date = new Date(w.createdAt).toLocaleDateString('fr-FR');
-          const name = w.userId?.name || 'Inconnu';
-          html += `<tr><td>${date}</td><td><strong>${name}</strong></td><td>${formatPrice(w.amount)}</td><td style="color:#e67e22;font-weight:600;">${formatPrice(w.commissionAmount || 0)}</td><td style="color:#27ae60;">${formatPrice(w.netAmount || 0)}</td><td>${w.method || 'N/A'}</td><td><span class="status ${w.status || 'pending'}">${w.status || 'pending'}</span></td></tr>`;
+          const name = (w.userId && w.userId.name) ? w.userId.name : (w.userId ? 'Vendeur' : 'Admin');
+          html += `<tr><td>${date}</td><td><strong>${escapeHtml(name)}</strong></td><td>${formatPrice(w.amount)}</td><td style="color:#e67e22;font-weight:600;">${formatPrice(w.commissionAmount || 0)}</td><td style="color:#27ae60;">${formatPrice(w.netAmount || 0)}</td><td>${escapeHtml(w.method || 'N/A')}</td><td><span class="status ${w.status || 'pending'}">${escapeHtml(w.status || 'pending')}</span></td></tr>`;
         });
         html += `</tbody></table>`;
         tableContainer.innerHTML = html;
@@ -154,29 +167,31 @@
     } catch (error) {
       console.error('Erreur chargement stats admin:', error);
       document.getElementById('withdrawals-table').innerHTML = '<p style="color:#e74c3c;text-align:center;padding:20px;">Erreur chargement des données</p>';
-      return { totalCommission: 0 };
+      return { totalCommission: 0, withdrawals: [] };
     }
   }
   document.getElementById('admin-withdraw-btn').addEventListener('click', async function() {
     const amountInput = document.getElementById('admin-withdraw-amount');
     const phoneInput = document.getElementById('admin-withdraw-phone');
+    const methodInput = document.getElementById('admin-withdraw-method');
     const btn = this;
     const amount = parseInt(amountInput.value);
     const phone = phoneInput.value.trim();
+    const method = methodInput ? methodInput.value : 'airtelmoney';
     if (!amount || amount < 1000) { alert('⚠️ Montant minimum : 1 000 FCFA.'); amountInput.focus(); return; }
     if (!phone || phone.length < 8) { alert('⚠️ Numéro Mobile Money valide requis (minimum 8 chiffres).'); phoneInput.focus(); return; }
     const stats = await loadAdminStats();
     const totalCommission = stats.totalCommission || 0;
     if (amount > totalCommission) { alert(`❌ Solde insuffisant. Vous avez ${formatPrice(totalCommission)} de commissions disponibles.`); return; }
-    if (!confirm(`Confirmer le retrait de ${formatPrice(amount)} vers ${phone} ?`)) return;
+    if (!confirm(`Confirmer le retrait de ${formatPrice(amount)} vers ${phone} ?\n\n⚠️ Pense à envoyer l'argent manuellement après, le système ne l'envoie pas tout seul.`)) return;
     btn.disabled = true; btn.textContent = '⏳ Traitement...';
     try {
-      const response = await fetch(`${API_URL}/admin/withdraw-commission`, { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ amount: amount, phone: phone, method: 'airtelmoney' }) });
+      const response = await fetch(`${API_URL}/admin/withdraw-commission`, { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ amount: amount, phone: phone, method: method }) });
       const data = await response.json();
-      if (data.success) { alert(`✅ Retrait effectué !\n\n💰 ${formatPrice(amount)} envoyés vers ${phone}\n📋 Transaction: ${data.transactionId}`); amountInput.value = ''; phoneInput.value = ''; loadAdminStats(); }
+      if (data.success) { alert(`✅ Retrait enregistré !\n\n💰 ${formatPrice(amount)} à envoyer vers ${phone}\n📋 Transaction: ${data.transactionId}\n\n⚠️ N'oublie pas d'envoyer l'argent manuellement.`); amountInput.value = ''; phoneInput.value = ''; loadAdminStats(); }
       else alert('❌ ' + (data.message || 'Erreur lors du retrait'));
     } catch (error) { console.error('Erreur retrait:', error); alert('❌ Erreur de connexion au serveur.'); }
-    finally { btn.disabled = false; btn.textContent = '📤 Retirer mes commissions'; }
+    finally { btn.disabled = false; btn.textContent = '📤 Enregistrer le retrait'; }
   });
   loadAdminStats();
   setInterval(loadAdminStats, 60000);
