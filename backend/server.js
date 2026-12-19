@@ -645,7 +645,7 @@ app.post('/api/payment/initiate', async (req, res) => {
       headers: {
     
   'Content-Type': 'application/json',
-  'X-API-Key': PMA_SECRET,
+  'X-API-Key': PMA_PUBLIC_KEY,
   'Authorization': `Bearer ${PMA_SECRET}`
 },
       timeout: 30000
