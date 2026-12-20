@@ -147,6 +147,15 @@
       .stats-demo { grid-template-columns: 1fr 1fr; }
       .payment-grid { gap: 20px; }
       .payment-item .logo { width: 60px; height: 60px; }
+      /* FIX MOBILE : menu compact - on cache les liens, on garde que les boutons */
+      .header .container { justify-content: center; text-align: center; }
+      .header .nav a[href="#features"],
+      .header .nav a[href="#how-it-works"],
+      .header .nav a[href="#pricing"] { display: none; }
+      .header .nav { gap: 8px; }
+      .header .nav .btn-login,
+      .header .nav .btn-register { padding: 8px 18px; font-size: 13px; }
+      .hero { padding: 40px 0; }
     }
     @media (max-width: 480px) {
       .features-grid { grid-template-columns: 1fr; }
@@ -163,7 +172,7 @@
 
   <header class="header">
     <div class="container">
-      <div class="logo">🛜 Auto<span>Ticket</span></div>
+      <div class="logo">📶 Auto<span>Ticket</span></div>
       <nav class="nav">
         <a href="#features">Fonctionnalités</a>
         <a href="#how-it-works">Comment ça marche</a>
@@ -342,14 +351,13 @@
 
   <footer class="footer">
     <div class="container">
-      <div><div class="logo">🛜 Auto<span>Ticket</span></div><p style="margin-top:8px;font-size:14px;color:#7f8c8d;">Vente de tickets WiFi au Niger</p></div>
+      <div><div class="logo">📶 Auto<span>Ticket</span></div><p style="margin-top:8px;font-size:14px;color:#7f8c8d;">Vente de tickets WiFi au Niger</p></div>
       <div class="links"><a href="register.html">S'inscrire</a><a href="login.html">Se connecter</a><a href="achat.html">Acheter un ticket</a><a href="#faq">FAQ</a></div>
     </div>
     <div class="copy">© 2026 AutoTicket Niger 🇳🇪 – Tous droits réservés</div>
   </footer>
 
   <script>
-    // ✅ CORRIGÉ : Plus d'ID vendeur en dur, plus d'appel /stats sans token
     function toggleFaq(el) {
       const item = el.parentElement;
       const wasOpen = item.classList.contains('open');
