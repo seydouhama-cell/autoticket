@@ -213,20 +213,21 @@
 
 <script>
   const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
-  let USER_ID = localStorage.getItem('userId');
-  let TOKEN = localStorage.getItem('token');
-  try {
-    const savedUser = JSON.parse(localStorage.getItem('user') || 'null');
-    if (!USER_ID && savedUser) {
-      USER_ID = savedUser.id || savedUser._id || '';
-      if (USER_ID) localStorage.setItem('userId', USER_ID);
-    }
-    if (!TOKEN && savedUser && savedUser.token) { TOKEN = savedUser.token; localStorage.setItem('token', TOKEN); }
-    if (savedUser && savedUser.name) localStorage.setItem('userName', savedUser.name);
-    if (savedUser && savedUser.email) localStorage.setItem('userEmail', savedUser.email);
-  } catch(e) {}
+
+  // ✅ CORRIGÉ : login.html enregistre { token, user } -> on lit ça en premier
+  let TOKEN = localStorage.getItem('token') || '';
+  let USER = null;
+  try { USER = JSON.parse(localStorage.getItem('user') || 'null'); } catch(e) { USER = null; }
+  let USER_ID = USER?.id || USER?._id || localStorage.getItem('userId') || '';
+  if (USER && USER.name) localStorage.setItem('userName', USER.name);
+  if (USER && USER.email) localStorage.setItem('userEmail', USER.email);
+  if (USER_ID) localStorage.setItem('userId', USER_ID);
   if (!USER_ID || !TOKEN) { window.location.href = 'login.html'; }
+
   let activeZoneId = localStorage.getItem('activeZoneId') || '';
+  let CACHED_ZONES = [];
+  let CACHED_PRODUCTS = [];
+
   function formatPrice(amount) { return Number(amount || 0).toLocaleString() + ' FCFA'; }
   function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function authHeaders() {
@@ -236,14 +237,15 @@
     return h;
   }
   async function apiCall(endpoint, method, data) {
-    try {
-      const options = { method: method || 'GET', headers: authHeaders() };
-      if (data) options.body = JSON.stringify(data);
-      const response = await fetch(API_URL + endpoint, options);
-      if (response.status === 401) { alert('Session expirée, reconnecte-toi'); localStorage.clear(); window.location.href='login.html'; throw new Error('Session expirée'); }
-      if (!response.ok) throw new Error('Erreur ' + response.status);
-      return await response.json();
-    } catch (error) { console.error('API Error:', error); throw error; }
+    const options = { method: method || 'GET', headers: authHeaders() };
+    if (data) options.body = JSON.stringify(data);
+    const response = await fetch(API_URL + endpoint, options);
+    if (response.status === 401) { alert('Session expirée, reconnecte-toi'); localStorage.clear(); window.location.href='login.html'; throw new Error('Session expirée'); }
+    const text = await response.text();
+    let json = {};
+    try { json = text ? JSON.parse(text) : {}; } catch(e) { json = {}; }
+    if (!response.ok) throw new Error(json.message || ('Erreur ' + response.status));
+    return json;
   }
   function getZoneLink(zoneId) { return 'https://autoticket-pi.vercel.app/achat.html?zone=' + zoneId; }
   function updateQR() {
@@ -257,36 +259,62 @@
   function normalizeZones(result) {
     if (Array.isArray(result)) return result;
     if (result && Array.isArray(result.zones)) return result.zones;
-    if (result && Array.isArray(result.data)) return result.data;
+    if (result && result.zone) return [result.zone];
     return [];
   }
-  function zoneDisplayName(z) { return (z.nom || z.name || 'Zone') + ' - ' + (z.location || z.city || z.ville || 'N/A'); }
+  function zoneDisplayName(z) { return (z.nom || z.name || 'Zone') + ' - ' + (z.location || z.address || z.city || z.ville || 'Niger'); }
+
+  function fillZoneSelects(zones) {
+    const select = document.getElementById('zone-select');
+    select.innerHTML = '<option value="">Sélectionner une zone</option>';
+    zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); if (zone._id === activeZoneId) opt.selected = true; select.appendChild(opt); });
+    const productZoneSelect = document.getElementById('product-zone');
+    if (productZoneSelect) { productZoneSelect.innerHTML = '<option value="">Sélectionner une zone</option>'; zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); if (zone._id === activeZoneId) opt.selected = true; productZoneSelect.appendChild(opt); }); }
+    const ticketZone = document.getElementById('ticket-zone-select');
+    if (ticketZone) { ticketZone.innerHTML = '<option value="">Sélectionner une zone</option>'; zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); if (zone._id === activeZoneId) opt.selected = true; ticketZone.appendChild(opt); }); }
+    const linkSelect = document.getElementById('zone-link-select');
+    if (linkSelect) { linkSelect.innerHTML = '<option value="">Sélectionner une zone</option>'; zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); linkSelect.appendChild(opt); }); }
+  }
+
+  // ✅ CORRIGÉ : 1 seule route GET /zones (avec token), pas /mikrotik/zones/:userId ni /zones/:userId
   async function loadZones() {
     try {
-      let result;
-      try { result = await apiCall('/mikrotik/zones/' + USER_ID, 'GET'); } catch(e) {}
-      let zones = normalizeZones(result);
-      if (zones.length === 0) {
-        try { const z2 = await apiCall('/zones/' + USER_ID, 'GET'); zones = normalizeZones(z2); } catch(e) {}
-      }
-      const select = document.getElementById('zone-select');
-      select.innerHTML = '<option value="">Sélectionner une zone</option>';
-      zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); if (zone._id === activeZoneId) opt.selected = true; select.appendChild(opt); });
-      const productZoneSelect = document.getElementById('product-zone');
-      if (productZoneSelect) { productZoneSelect.innerHTML = '<option value="">Sélectionner une zone</option>'; zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); if (zone._id === activeZoneId) opt.selected = true; productZoneSelect.appendChild(opt); }); }
+      const result = await apiCall('/zones', 'GET');
+      const zones = normalizeZones(result);
+      CACHED_ZONES = zones;
+      fillZoneSelects(zones);
       if (activeZoneId) {
-        const activeZone = zones.find(z => z._id === activeZoneId);
-        if (!activeZone) { activeZoneId = zones[0] ? zones[0]._id : ''; localStorage.setItem('activeZoneId', activeZoneId); }
-        document.getElementById('active-zone-name').textContent = activeZone ? (activeZone.nom || activeZone.name) : (zones[0] ? (zones[0].nom || zones[0].name) : 'Aucune');
-      } else if (zones.length > 0) { activeZoneId = zones[0]._id; localStorage.setItem('activeZoneId', activeZoneId); document.getElementById('active-zone-name').textContent = zones[0].nom || zones[0].name; select.value = zones[0]._id; }
+        const activeZone = zones.find(z => String(z._id) === String(activeZoneId));
+        if (!activeZone && zones.length > 0) { activeZoneId = zones[0]._id; localStorage.setItem('activeZoneId', activeZoneId); }
+        const cur = zones.find(z => String(z._id) === String(activeZoneId));
+        document.getElementById('active-zone-name').textContent = cur ? (cur.nom || cur.name) : (zones[0] ? (zones[0].nom || zones[0].name) : 'Aucune zone');
+      } else if (zones.length > 0) {
+        activeZoneId = zones[0]._id; localStorage.setItem('activeZoneId', activeZoneId);
+        document.getElementById('active-zone-name').textContent = zones[0].nom || zones[0].name;
+        document.getElementById('zone-select').value = zones[0]._id;
+      } else {
+        document.getElementById('active-zone-name').textContent = 'Aucune zone - Ajoute-en une';
+      }
       updateQR();
       return zones;
     } catch (error) { console.error('Erreur chargement zones:', error); document.getElementById('active-zone-name').textContent = '⚠️ Erreur'; return []; }
   }
-  function changeZone() { const select = document.getElementById('zone-select'); activeZoneId = select.value; localStorage.setItem('activeZoneId', activeZoneId); const selectedText = select.options[select.selectedIndex]?.text || 'Aucune'; document.getElementById('active-zone-name').textContent = selectedText.split(' - ')[0] || 'Aucune'; const pz = document.getElementById('product-zone'); if (pz) pz.value = activeZoneId; updateQR(); loadTickets(); loadStats(); loadProducts(); }
-  function refreshZone() { loadZones().then(() => { if (activeZoneId) { const select = document.getElementById('zone-select'); select.value = activeZoneId; const text = select.options[select.selectedIndex]?.text || 'Aucune'; document.getElementById('active-zone-name').textContent = text.split(' - ')[0] || 'Aucune'; } updateQR(); loadTickets(); loadStats(); loadProducts(); }); }
+
+  function changeZone() {
+    const select = document.getElementById('zone-select');
+    activeZoneId = select.value;
+    localStorage.setItem('activeZoneId', activeZoneId);
+    const selectedText = select.options[select.selectedIndex]?.text || 'Aucune';
+    document.getElementById('active-zone-name').textContent = selectedText.split(' - ')[0] || 'Aucune';
+    const pz = document.getElementById('product-zone'); if (pz) pz.value = activeZoneId;
+    const tz = document.getElementById('ticket-zone-select'); if (tz) tz.value = activeZoneId;
+    updateQR(); loadTickets(); loadStats(); loadProducts();
+  }
+  function refreshZone() { loadZones().then(() => { loadTickets(); loadStats(); loadProducts(); }); }
   function openAddZone() { document.getElementById('add-zone-modal').classList.add('open'); }
   function closeAddZone() { document.getElementById('add-zone-modal').classList.remove('open'); }
+
+  // ✅ CORRIGÉ : POST /zones directement, avec les noms que server.js attend
   async function submitAddZone() {
     const nom = document.getElementById('new-zone-nom').value.trim();
     const ip = document.getElementById('new-zone-ip').value.trim();
@@ -295,77 +323,220 @@
     const location = document.getElementById('new-zone-location').value.trim() || 'Niger';
     if (!nom || !ip || !username || !password) { alert('Remplis tous les champs.'); return; }
     try {
-      let result;
-      try { result = await apiCall('/mikrotik/zones', 'POST', { ownerId: USER_ID, nom: nom, ip: ip, port: 8728, username: username, passwordEncrypt: password, location: location, ssid: nom }); }
-      catch(e) { result = await apiCall('/zones', 'POST', { userId: USER_ID, nom: nom, name: nom, ip: ip, port: 8728, username: username, passwordEncrypt: password, location: location, ssid: nom }); }
-      if (result.success || result._id || result.zone) { alert("✅ Zone ajoutée !"); closeAddZone(); refreshZone(); }
-      else alert("❌ Erreur: " + (result.message || 'Erreur'));
+      const result = await apiCall('/zones', 'POST', { userId: USER_ID, name: nom, nom: nom, ip: ip, port: 8728, username: username, passwordEncrypt: password, location: location, address: location, ssid: nom, status: 'active' });
+      if (result && (result._id || result.zone || result.success !== false)) {
+        alert("✅ Zone ajoutée !");
+        closeAddZone();
+        document.getElementById('new-zone-nom').value = ''; document.getElementById('new-zone-ip').value = '';
+        document.getElementById('new-zone-user').value = ''; document.getElementById('new-zone-pass').value = '';
+        document.getElementById('new-zone-location').value = '';
+        await refreshZone();
+      } else alert("❌ Erreur: " + (result.message || 'Erreur'));
     } catch(e) { alert("Erreur: " + e.message); }
   }
+
+  // ✅ CORRIGÉ : GET /tickets/:userId (server.js), pas /mikrotik/tickets
   async function loadTickets() {
     try {
-      let result; let tickets = [];
-      try { result = await apiCall('/mikrotik/tickets/' + (activeZoneId || USER_ID), 'GET'); tickets = result.tickets || normalizeZones(result); } catch(e) {}
-      if (!tickets || tickets.length === 0) { try { result = await apiCall('/tickets/' + USER_ID, 'GET'); tickets = result.tickets || []; } catch(e) {} }
+      const result = await apiCall('/tickets/' + USER_ID, 'GET');
+      let tickets = result.tickets || (Array.isArray(result) ? result : []);
+      if (activeZoneId) tickets = tickets.filter(t => !t.zoneId || String(t.zoneId) === String(activeZoneId));
       const container = document.getElementById('tickets-list'); container.innerHTML = '';
       if (!tickets || tickets.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket pour cette zone</p>'; return; }
-      const table = document.createElement('table'); table.innerHTML = '<thead><tr><th>Code</th><th>Username</th><th>Statut</th></tr></thead><tbody>' + tickets.map(t => '<tr><td><strong>' + escapeHtml(t.code) + '</strong></td><td>' + escapeHtml(t.username || t.code) + '</td><td><span class="status ' + (t.etat === 'disponible' ? 'active' : 'inactive') + '">' + escapeHtml(t.etat || 'disponible') + '</span></td></tr>').join('') + '</tbody>'; container.appendChild(table);
+      const table = document.createElement('table');
+      table.innerHTML = '<thead><tr><th>Code</th><th>Username</th><th>Statut</th></tr></thead><tbody>' + tickets.map(t => '<tr><td><strong>' + escapeHtml(t.code) + '</strong></td><td>' + escapeHtml(t.username || t.code) + '</td><td><span class="status ' + (t.etat === 'disponible' ? 'active' : 'inactive') + '">' + escapeHtml(t.etat || 'disponible') + '</span></td></tr>').join('') + '</tbody>';
+      container.appendChild(table);
     } catch (error) { console.error('Erreur tickets:', error); }
   }
-  const dropzone = document.getElementById('dropzone'); const fileInput = document.getElementById('pdf-file-input'); const productSelect = document.getElementById('ticket-product-select'); const zoneSelect = document.getElementById('ticket-zone-select');
-  async function loadImportOptions() {
-    try {
-      const zoneSel = document.getElementById('ticket-zone-select');
-      const prodSel = document.getElementById('ticket-product-select');
-      if (!zoneSel) return;
-      let zones = [];
-      try { const zr = await apiCall('/mikrotik/zones/' + USER_ID, 'GET'); zones = normalizeZones(zr); } catch(e) {}
-      if (zones.length === 0) { try { const z2 = await apiCall('/zones/' + USER_ID, 'GET'); zones = normalizeZones(z2); } catch(e) {} }
-      if (zones.length > 0) { zoneSel.innerHTML = '<option value="">Sélectionner une zone</option>' + zones.map(z => `<option value="${z._id}">${escapeHtml(z.nom || z.name || 'Zone')}</option>`).join(''); } else { zoneSel.innerHTML = '<option value="">Aucune zone trouvée</option>'; }
-      let products = [];
-      try { if (activeZoneId) products = await apiCall('/products/by-zone/' + activeZoneId, 'GET'); } catch(e){}
-      if (!products || products.length === 0) { try { products = await apiCall('/products/' + USER_ID, 'GET'); } catch(e){} }
-      if (Array.isArray(products) && products.length > 0) { prodSel.innerHTML = '<option value="">Sélectionner un forfait</option>' + products.map(p => `<option value="${p._id}">${escapeHtml(p.name)} - ${p.price} FCFA</option>`).join(''); } else { prodSel.innerHTML = '<option value="">Aucun forfait trouvé</option>'; }
-    } catch (error) { console.error('Erreur chargement options:', error); }
-  }
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('pdf-file-input');
   if (dropzone) dropzone.addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', function() { if (this.files && this.files[0]) { document.querySelector('#dropzone span').textContent = '📄 ' + this.files[0].name; document.getElementById('pdf-preview').style.display = 'block'; document.getElementById('codes-list').textContent = 'Fichier : ' + this.files[0].name + ' — prêt à importer.'; } });
-  document.getElementById('import-pdf-btn').onclick = async function() { const file = fileInput.files[0]; const zoneId = zoneSelect.value; const productId = productSelect.value; if (!file) { alert('Veuillez sélectionner un fichier PDF.'); return; } if (!zoneId) { alert('Veuillez sélectionner une zone.'); return; } if (!productId) { alert('Veuillez sélectionner un forfait.'); return; } if (!confirm('Importer les tickets du PDF vers la zone sélectionnée ?')) return; const formData = new FormData(); formData.append('file', file); formData.append('userId', USER_ID); formData.append('zoneId', zoneId); formData.append('productId', productId); try { const token = localStorage.getItem('token'); const response = await fetch(API_URL + '/tickets/import-pdf', { method: 'POST', headers: token ? { 'Authorization': 'Bearer '+token } : {}, body: formData }); const data = await response.json(); if (response.ok) { alert('✅ ' + (data.imported || data.tickets?.length || 0) + ' tickets importés !'); fileInput.value = ''; document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF'; document.getElementById('pdf-preview').style.display = 'none'; loadTickets(); loadStats(); } else { alert('Erreur: ' + (data.message || 'Import échoué')); } } catch (error) { alert('Erreur: ' + error.message); } };
+  if (fileInput) fileInput.addEventListener('change', function() { if (this.files && this.files[0]) { document.querySelector('#dropzone span').textContent = '📄 ' + this.files[0].name; document.getElementById('pdf-preview').style.display = 'block'; document.getElementById('codes-list').textContent = 'Fichier : ' + this.files[0].name + ' — prêt à importer.'; } });
+
+  document.getElementById('import-pdf-btn').onclick = async function() {
+    const file = fileInput.files[0];
+    const zoneId = document.getElementById('ticket-zone-select').value;
+    const productId = document.getElementById('ticket-product-select').value;
+    if (!file) { alert('Veuillez sélectionner un fichier PDF.'); return; }
+    if (!zoneId) { alert('Veuillez sélectionner une zone.'); return; }
+    if (!productId) { alert('Veuillez sélectionner un forfait.'); return; }
+    if (!confirm('Importer les tickets du PDF vers la zone sélectionnée ?')) return;
+    const formData = new FormData();
+    formData.append('file', file); formData.append('userId', USER_ID); formData.append('zoneId', zoneId); formData.append('productId', productId);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(API_URL + '/tickets/import-pdf', { method: 'POST', headers: token ? { 'Authorization': 'Bearer '+token } : {}, body: formData });
+      const data = await response.json();
+      if (response.ok) { alert('✅ ' + (data.imported || data.tickets?.length || 0) + ' tickets importés !'); fileInput.value = ''; document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF'; document.getElementById('pdf-preview').style.display = 'none'; loadTickets(); loadStats(); }
+      else { alert('Erreur: ' + (data.message || 'Import échoué')); }
+    } catch (error) { alert('Erreur: ' + error.message); }
+  };
   document.getElementById('clear-pdf-btn').onclick = function() { fileInput.value = ''; document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF'; document.getElementById('pdf-preview').style.display = 'none'; };
-  async function loadVentes() { try { const data = await apiCall('/stats/' + USER_ID, 'GET'); const container = document.getElementById('ventes-list'); if (data.total && data.total.count > 0) { container.innerHTML = '<table><thead><tr><th>Total ventes</th><th>Revenu total</th></tr></thead><tbody><tr><td><strong>' + data.total.count + '</strong> tickets</td><td><strong>' + formatPrice(data.total.revenue) + '</strong></td></tr></tbody></table>'; } else { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucune vente pour le moment</p>'; } } catch (error) { console.error('Erreur ventes:', error); } }
+
+  async function loadVentes() {
+    try {
+      const data = await apiCall('/stats/' + USER_ID, 'GET');
+      const container = document.getElementById('ventes-list');
+      if (data.total && data.total.count > 0) { container.innerHTML = '<table><thead><tr><th>Total ventes</th><th>Revenu total</th></tr></thead><tbody><tr><td><strong>' + data.total.count + '</strong> tickets</td><td><strong>' + formatPrice(data.total.revenue) + '</strong></td></tr></tbody></table>'; }
+      else { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucune vente pour le moment</p>'; }
+    } catch (error) { console.error('Erreur ventes:', error); }
+  }
+
   async function loadStats() {
     try {
       const stats = await apiCall('/stats/' + USER_ID, 'GET');
       document.getElementById('stat-balance').textContent = formatPrice(stats.balance || 0);
       document.getElementById('balance-display').textContent = formatPrice(stats.balance || 0);
-      if (activeZoneId) { try { const ticketsResult = await apiCall('/mikrotik/tickets/' + activeZoneId, 'GET'); const arr = ticketsResult.tickets || normalizeZones(ticketsResult); document.getElementById('stat-tickets').textContent = arr.filter(t => t.etat === 'disponible').length || 0; } catch(e) { document.getElementById('stat-tickets').textContent = stats.availableTickets || 0; } }
-      else { document.getElementById('stat-tickets').textContent = stats.availableTickets || 0; }
-      try { let prods = await apiCall('/products/by-zone/' + activeZoneId, 'GET'); document.getElementById('stat-products').textContent = prods ? prods.length : 0; } catch(e){ document.getElementById('stat-products').textContent = stats.total?.count || 0; }
+      document.getElementById('stat-tickets').textContent = stats.availableTickets || 0;
       document.getElementById('stat-revenue').textContent = formatPrice(stats.total?.revenue || 0);
+      // Forfaits : on compte depuis le cache, pas depuis /products/by-zone qui peut renvoyer autre chose
+      document.getElementById('stat-products').textContent = CACHED_PRODUCTS.length || 0;
     } catch (error) { console.error('Erreur stats:', error); }
   }
-  async function loadSubscription() { try { const sub = await apiCall('/subscription/' + USER_ID, 'GET'); const badge = document.getElementById('status-badge'); const statusText = document.getElementById('sub-status-text'); const daysText = document.getElementById('sub-days-text'); if (sub.status === 'active' || sub.status === 'trial') { badge.textContent = sub.status==='trial' ? '🟡 Essai gratuit - '+ (sub.daysLeft||7) +' jours' : '✅ Abonnement actif'; badge.style.background = '#27ae60'; statusText.textContent = sub.status==='trial' ? '🟡 Essai' : '✅ Actif'; statusText.className = 'value green'; daysText.textContent = 'Prochain renouvellement : ' + (sub.daysLeft || 0) + ' jours'; } else { badge.textContent = '⛔ Expiré'; badge.style.background = '#e74c3c'; statusText.textContent = '⛔ Expiré'; statusText.className = 'value red'; daysText.textContent = 'Veuillez renouveler'; } } catch (error) { console.error('Erreur abonnement:', error); } }
-  async function loadCommissions() { try { const data = await apiCall('/commissions/' + USER_ID, 'GET'); document.getElementById('total-commission').textContent = formatPrice(data.totalCommission || 0); document.getElementById('withdrawal-count').textContent = data.count || 0; } catch (error) { console.error('Erreur commissions:', error); } }
+
+  async function loadSubscription() {
+    try {
+      const sub = await apiCall('/subscription/' + USER_ID, 'GET');
+      const badge = document.getElementById('status-badge');
+      const statusText = document.getElementById('sub-status-text');
+      const daysText = document.getElementById('sub-days-text');
+      if (sub.status === 'active' || sub.status === 'trial') {
+        badge.textContent = sub.status==='trial' ? '🟡 Essai gratuit - '+ (sub.daysLeft||7) +' jours' : '✅ Abonnement actif';
+        badge.style.background = '#27ae60';
+        statusText.textContent = sub.status==='trial' ? '🟡 Essai' : '✅ Actif';
+        statusText.className = 'value green';
+        daysText.textContent = 'Prochain renouvellement : ' + (sub.daysLeft || 0) + ' jours';
+      } else {
+        badge.textContent = '⛔ Expiré'; badge.style.background = '#e74c3c';
+        statusText.textContent = '⛔ Expiré'; statusText.className = 'value';
+        daysText.textContent = 'Veuillez renouveler';
+      }
+    } catch (error) { console.error('Erreur abonnement:', error); }
+  }
+
+  async function loadCommissions() {
+    try {
+      const data = await apiCall('/commissions/' + USER_ID, 'GET');
+      document.getElementById('total-commission').textContent = formatPrice(data.totalCommission || 0);
+      document.getElementById('withdrawal-count').textContent = data.count || 0;
+    } catch (error) { console.error('Erreur commissions:', error); }
+  }
+
+  // ✅ CORRIGÉ : 1 seule source GET /products/:userId, dédupliqué
   async function loadProducts() {
     try {
-      let products = [];
-      if (activeZoneId) { try { products = await apiCall('/products/by-zone/' + activeZoneId, 'GET'); } catch(e){} }
-      if (!products || products.length === 0) { try { products = await apiCall('/products/' + USER_ID, 'GET'); } catch(e){} }
-      if (products) { const seen = new Set(); products = products.filter(p => { if (seen.has(String(p._id))) return false; seen.add(String(p._id)); return true; }); }
-      const container = document.getElementById('products-list'); const tableContainer = document.getElementById('products-table-container'); container.innerHTML = ''; tableContainer.innerHTML = ''; if (!products || products.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;">Aucun forfait.</p>'; tableContainer.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun forfait</p>'; return; } let html = '<table><thead><tr><th>Nom</th><th>Prix</th><th>Durée</th><th>Statut</th></tr></thead><tbody>'; products.forEach(p => { html += '<tr><td><strong>' + escapeHtml(p.name) + '</strong></td><td>' + formatPrice(p.price) + '</td><td>' + escapeHtml(p.duration) + '</td><td><span class="status active">Actif</span></td></tr>'; }); html += '</tbody></table>'; tableContainer.innerHTML = html; products.forEach(p => { const div = document.createElement('div'); div.className = 'card'; div.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>' + escapeHtml(p.name) + '</strong> - ' + formatPrice(p.price) + '<div style="font-size:12px;color:#7f8c8d;">' + escapeHtml(p.duration) + '</div></div><button class="btn btn-danger btn-sm" onclick="deleteProduct(\'' + p._id + '\')">🗑️</button></div>'; container.appendChild(div); }); } catch (error) { console.error('Erreur forfaits:', error); }
+      let products = await apiCall('/products/' + USER_ID, 'GET');
+      if (!Array.isArray(products)) products = [];
+      const seen = new Set();
+      products = products.filter(p => { if (seen.has(String(p._id))) return false; seen.add(String(p._id)); return true; });
+      CACHED_PRODUCTS = products;
+      const container = document.getElementById('products-list');
+      const tableContainer = document.getElementById('products-table-container');
+      container.innerHTML = ''; tableContainer.innerHTML = '';
+      if (products.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;">Aucun forfait.</p>'; tableContainer.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun forfait</p>'; }
+      else {
+        let html = '<table><thead><tr><th>Nom</th><th>Prix</th><th>Durée</th><th>Statut</th></tr></thead><tbody>';
+        products.forEach(p => { html += '<tr><td><strong>' + escapeHtml(p.name) + '</strong></td><td>' + formatPrice(p.price) + '</td><td>' + escapeHtml(p.duration) + '</td><td><span class="status active">Actif</span></td></tr>'; });
+        html += '</tbody></table>';
+        tableContainer.innerHTML = html;
+        products.forEach(p => {
+          const div = document.createElement('div'); div.className = 'card';
+          div.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>' + escapeHtml(p.name) + '</strong> - ' + formatPrice(p.price) + '<div style="font-size:12px;color:#7f8c8d;">' + escapeHtml(p.duration) + '</div></div><button class="btn btn-danger btn-sm" onclick="deleteProduct(\'' + p._id + '\')">🗑️</button></div>';
+          container.appendChild(div);
+        });
+      }
+      // Select forfait pour import PDF
+      const prodSel = document.getElementById('ticket-product-select');
+      if (prodSel) {
+        prodSel.innerHTML = '<option value="">Sélectionner un forfait</option>' + products.map(p => `<option value="${p._id}">${escapeHtml(p.name)} - ${p.price} FCFA</option>`).join('');
+      }
+      document.getElementById('stat-products').textContent = products.length;
+    } catch (error) { console.error('Erreur forfaits:', error); }
   }
-  document.getElementById('add-product-btn').onclick = async function() { const name = document.getElementById('product-name').value.trim(); const price = parseInt(document.getElementById('product-price').value); const duration = document.getElementById('product-duration').value.trim(); const zoneId = document.getElementById('product-zone').value; if (!name || !price || !duration) { alert('Veuillez remplir tous les champs.'); return; } if (!zoneId) { alert('Veuillez sélectionner une zone WiFi pour ce forfait.'); return; } try { await apiCall('/products', 'POST', { userId: USER_ID, zoneId, name, price, duration }); document.getElementById('product-name').value = ''; document.getElementById('product-price').value = ''; document.getElementById('product-duration').value = ''; document.getElementById('product-zone').value = ''; loadProducts(); loadStats(); } catch (error) { alert('Erreur: ' + error.message); } };
-  async function deleteProduct(productId) { if (!confirm('Supprimer ce forfait ?')) return; try { await apiCall('/products/' + productId, 'DELETE'); loadProducts(); loadStats(); } catch (error) { alert('Erreur: ' + error.message); } }
-  document.getElementById('withdraw-btn').onclick = async function() { const amount = parseInt(document.getElementById('withdraw-amount').value); const phone = document.getElementById('withdraw-phone').value.trim(); const method = document.getElementById('withdraw-method').value; if (!amount || amount < 1000) { alert('Montant minimum : 1000 FCFA.'); return; } if (!phone || phone.length < 8) { alert('Numéro valide requis.'); return; } try { const result = await apiCall('/withdrawals', 'POST', { userId: USER_ID, amount, phone, method: method }); alert('✅ Retrait de ' + formatPrice(amount) + ' demandé !'); document.getElementById('withdraw-amount').value = ''; document.getElementById('withdraw-phone').value = ''; loadStats(); loadCommissions(); } catch (error) { alert('Erreur: ' + error.message); } };
-  function generateZoneLink() { const select = document.getElementById('zone-link-select'); const zoneId = select.value; if (!zoneId) { alert('Veuillez sélectionner une zone.'); return; } const link = getZoneLink(zoneId); document.getElementById('zone-link-display').textContent = link; document.getElementById('zone-link-result').style.display = 'block'; }
+
+  document.getElementById('add-product-btn').onclick = async function() {
+    const name = document.getElementById('product-name').value.trim();
+    const price = parseInt(document.getElementById('product-price').value);
+    const duration = document.getElementById('product-duration').value.trim();
+    const zoneId = document.getElementById('product-zone').value;
+    if (!name || !price || !duration) { alert('Veuillez remplir tous les champs.'); return; }
+    if (!zoneId) { alert('Veuillez sélectionner une zone WiFi pour ce forfait.'); return; }
+    try {
+      await apiCall('/products', 'POST', { userId: USER_ID, zoneId, name, price, duration });
+      document.getElementById('product-name').value = ''; document.getElementById('product-price').value = ''; document.getElementById('product-duration').value = ''; document.getElementById('product-zone').value = '';
+      await loadProducts(); await loadStats();
+    } catch (error) { alert('Erreur: ' + error.message); }
+  };
+
+  async function deleteProduct(productId) {
+    if (!confirm('Supprimer ce forfait ?')) return;
+    try { await apiCall('/products/' + productId, 'DELETE'); await loadProducts(); await loadStats(); }
+    catch (error) { alert('Erreur: ' + error.message); }
+  }
+
+  document.getElementById('withdraw-btn').onclick = async function() {
+    const amount = parseInt(document.getElementById('withdraw-amount').value);
+    const phone = document.getElementById('withdraw-phone').value.trim();
+    const method = document.getElementById('withdraw-method').value;
+    if (!amount || amount < 1000) { alert('Montant minimum : 1000 FCFA.'); return; }
+    if (!phone || phone.length < 8) { alert('Numéro valide requis.'); return; }
+    try {
+      const result = await apiCall('/withdrawals', 'POST', { userId: USER_ID, amount, phone, method: method });
+      alert('✅ Retrait de ' + formatPrice(amount) + ' demandé !');
+      document.getElementById('withdraw-amount').value = ''; document.getElementById('withdraw-phone').value = '';
+      await loadStats(); await loadCommissions();
+    } catch (error) { alert('Erreur: ' + error.message); }
+  };
+
+  function generateZoneLink() {
+    const select = document.getElementById('zone-link-select');
+    const zoneId = select.value;
+    if (!zoneId) { alert('Veuillez sélectionner une zone.'); return; }
+    const link = getZoneLink(zoneId);
+    document.getElementById('zone-link-display').textContent = link;
+    document.getElementById('zone-link-result').style.display = 'block';
+  }
   function copyZoneLink() { const link = document.getElementById('zone-link-display').textContent; navigator.clipboard.writeText(link); alert('✅ Lien copié !'); }
   function copyScript() { const script = document.getElementById('mikrotik-script').textContent; navigator.clipboard.writeText(script); alert('✅ Script copié !'); }
   function downloadScript() { const script = document.getElementById('mikrotik-script').textContent; const blob = new Blob([script], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'autoticket-walled-garden.rsc'; a.click(); URL.revokeObjectURL(url); }
-  async function loadZonesForLink() { try { let zones = []; try { const r = await apiCall('/mikrotik/zones/' + USER_ID, 'GET'); zones = normalizeZones(r); } catch(e) {} if (zones.length === 0) { try { const z2 = await apiCall('/zones/' + USER_ID, 'GET'); zones = normalizeZones(z2); } catch(e) {} } const select = document.getElementById('zone-link-select'); select.innerHTML = '<option value="">Sélectionner une zone</option>'; zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); select.appendChild(opt); }); } catch (error) { console.error('Erreur chargement zones pour lien:', error); } }
-  function showTab(tab) { document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none'); const content = document.getElementById('tab-' + tab); if (content) content.style.display = 'block'; document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active')); const menuItem = document.querySelector('.menu li[onclick*="' + tab + '"]'); if (menuItem) menuItem.classList.add('active'); const titles = { 'overview': '📊 Vue d\'ensemble', 'affiche-qr': '🖼️ Mon affiche QR', 'guide': '📖 Guide', 'faq': '❓ FAQ & aide', 'ventes': '📈 Ventes', 'forfaits': '📦 Gestion des forfaits', 'tickets': '🎫 Gestion des tickets', 'retrait': '💰 Retraits', 'parametres': '⚙️ Paramètres', 'mikrotik-config': '🛜 Configuration MikroTik' }; document.getElementById('page-title').textContent = titles[tab] || '📊 Dashboard'; if (tab === 'ventes') loadVentes(); if (tab === 'tickets') { loadTickets(); loadImportOptions(); } if (tab === 'mikrotik-config') loadZonesForLink(); if (tab === 'affiche-qr') updateQR(); }
-  function showDefaultTab() { document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none'); document.getElementById('tab-overview').style.display = 'block'; document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active')); const el = document.querySelector('.menu li[onclick*="overview"]'); if (el) el.classList.add('active'); }
-  function logout() { localStorage.removeItem('userId'); localStorage.removeItem('userName'); localStorage.removeItem('userEmail'); localStorage.removeItem('user'); localStorage.removeItem('token'); localStorage.removeItem('activeZoneId'); window.location.href = 'login.html'; }
-  async function init() { if (!USER_ID) return; document.getElementById('sidebar-name').textContent = localStorage.getItem('userName') || '__________'; document.getElementById('sidebar-email').textContent = localStorage.getItem('userEmail') || '__________'; await loadZones(); await loadStats(); await loadProducts(); await loadTickets(); await loadSubscription(); await loadCommissions(); await loadVentes(); await loadZonesForLink(); await loadImportOptions(); updateQR(); showDefaultTab(); }
+
+  function showTab(tab) {
+    document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none');
+    const content = document.getElementById('tab-' + tab);
+    if (content) content.style.display = 'block';
+    document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active'));
+    const menuItem = document.querySelector('.menu li[onclick*="' + tab + '"]');
+    if (menuItem) menuItem.classList.add('active');
+    const titles = { 'overview': '📊 Vue d\'ensemble', 'affiche-qr': '🖼️ Mon affiche QR', 'guide': '📖 Guide', 'faq': '❓ FAQ & aide', 'ventes': '📈 Ventes', 'forfaits': '📦 Gestion des forfaits', 'tickets': '🎫 Gestion des tickets', 'retrait': '💰 Retraits', 'parametres': '⚙️ Paramètres', 'mikrotik-config': '🛜 Configuration MikroTik' };
+    document.getElementById('page-title').textContent = titles[tab] || '📊 Dashboard';
+    if (tab === 'ventes') loadVentes();
+    if (tab === 'tickets') loadTickets();
+    if (tab === 'affiche-qr') updateQR();
+  }
+  function showDefaultTab() {
+    document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none');
+    document.getElementById('tab-overview').style.display = 'block';
+    document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active'));
+    const el = document.querySelector('.menu li[onclick*="overview"]');
+    if (el) el.classList.add('active');
+  }
+  function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+
+  async function init() {
+    if (!USER_ID) return;
+    document.getElementById('sidebar-name').textContent = localStorage.getItem('userName') || USER.name || '__________';
+    document.getElementById('sidebar-email').textContent = localStorage.getItem('userEmail') || USER.email || '__________';
+    await loadZones();
+    await loadProducts();
+    await loadTickets();
+    await loadStats();
+    await loadSubscription();
+    await loadCommissions();
+    await loadVentes();
+    updateQR();
+    showDefaultTab();
+  }
   init();
 </script>
 </body>
