@@ -93,38 +93,44 @@ async function apiCall(endpoint,method,data){
   return json;
 }
 
-// ✅ CORRIGÉ 1 : Récupérer le vendeur depuis la zone, pas depuis l'URL
+// ✅ CORRIGÉ : 1 seule route, la bonne. Plus de /mikrotik/zones ni /zones/detail
 async function loadZoneInfo(){
-  if(!ZONE_ID) return;
-  const tries = [`/zones/${ZONE_ID}`, `/mikrotik/zones/${ZONE_ID}`, `/zones/detail/${ZONE_ID}`];
-  for(const ep of tries){
-    try{
-      const res = await apiCall(ep,'GET');
-      const z = res.zone || res.data || res;
-      if(z && (z._id || z.nom || z.name)){
-        zoneInfo = z;
-        USER_ID = z.userId || z.ownerId || z.sellerId || (z.user && z.user._id) || USER_ID;
-        const zoneName = z.nom || z.name || '';
-        if(zoneName) document.getElementById('zone-subtitle').textContent = 'Zone : ' + zoneName + ' • Achetez votre accès en 1 minute';
-        break;
-      }
-    }catch(e){}
+  if(!ZONE_ID) return false;
+  try{
+    const res = await apiCall(`/zones/${ZONE_ID}`,'GET');
+    const z = res.zone || res.data || res;
+    if(z && (z._id || z.nom || z.name)){
+      zoneInfo = z;
+      // ✅ Le vendeur = userId / ownerId / owner de la zone
+      USER_ID = z.userId || z.ownerId || z.owner || z.sellerId || (z.user && z.user._id) || USER_ID;
+      if (typeof USER_ID === 'object' && USER_ID._id) USER_ID = USER_ID._id;
+      USER_ID = String(USER_ID || '');
+      const zoneName = z.nom || z.name || '';
+      if(zoneName) document.getElementById('zone-subtitle').textContent = 'Zone : ' + zoneName + ' • Achetez votre accès en 1 minute';
+      return true;
+    }
+    return false;
+  }catch(e){
+    console.log('Zone erreur:', e.message);
+    return false;
   }
 }
 
 async function loadProducts(){
   const c=document.getElementById('products-list');
   c.innerHTML='<p>⏳ Chargement...</p>';
-  // ✅ CORRIGÉ 2 : Si PMAfrik revient sans orderId, on reprend celui sauvegardé
   const savedOrder = localStorage.getItem('autoticket_orderId');
   if(RETURN_ORDER_ID){ checkReturnOrder(RETURN_ORDER_ID); return; }
   if(savedOrder && !ZONE_ID){
-    // On revient de PMAfrik mais sans zone dans l'URL
     checkReturnOrder(savedOrder);
     return;
   }
   if(!ZONE_ID){c.innerHTML='<div class="alert alert-info">📭 Lien invalide, pas de zone. Scannez le nouveau QR depuis le dashboard.</div>';return;}
-  await loadZoneInfo();
+  const ok = await loadZoneInfo();
+  if(!ok || !USER_ID){
+    c.innerHTML='<div class="alert alert-error">❌ Zone introuvable. Scanne le nouveau QR depuis le dashboard.</div>';
+    return;
+  }
   try{
     const res = await apiCall(`/products/by-zone/${ZONE_ID}`,'GET');
     const products = Array.isArray(res)?res:(res.forfaits||res.products||res.data||[]);
@@ -169,7 +175,6 @@ async function pollOrder(orderId){
         const code=ticket?.code||r.code||r.ticketCode||'';
         if(!code) throw new Error('Paiement réussi mais ticket introuvable');
         lastTicketCode = code;
-        // ✅ CORRIGÉ 3 : Si backend donne username/password, on les utilise. Sinon on affiche le code tel quel, pas de substring inventé
         let html = '';
         if(ticket && ticket.username && ticket.password){
           html = 'Utilisateur : <b>'+ticket.username+'</b><br>Mot de passe : <b>'+ticket.password+'</b><br><small style="color:#aaa;font-size:12px">Code complet : '+code+'</small>';
@@ -211,7 +216,6 @@ async function initiatePayment(type){
   const phone=normalizePhone(rawPhone);
   if(!phone||phone.length<11){showMessage('Numéro invalide. Ex: 96724257','error');return;}
   if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
-  // Si on n'a toujours pas le vendeur, on essaie de le recharger depuis la zone
   if(!USER_ID) await loadZoneInfo();
   if(!USER_ID){ showMessage('❌ Zone invalide : vendeur introuvable. Scanne le nouveau QR.','error'); return; }
   isPaying=true;
