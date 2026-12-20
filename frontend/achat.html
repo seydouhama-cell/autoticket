@@ -10,7 +10,7 @@ body{font-family:'Segoe UI',Tahoma,sans-serif;background:#f5f7fa;padding:20px}
 .container{max-width:480px;margin:0 auto;background:white;border-radius:20px;padding:24px 20px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
 h1{font-size:24px;text-align:center;margin-bottom:8px}
 .subtitle{text-align:center;color:#7f8c8d;font-size:14px;margin-bottom:24px}
-.btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;text-align:center}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;text-align:center;text-decoration:none}
 .btn-primary{background:#e67e22;color:white}
 .btn-success{background:#27ae60;color:white}
 .btn-outline{background:transparent;color:#e67e22;border:2px solid #e67e22}
@@ -25,18 +25,19 @@ h1{font-size:24px;text-align:center;margin-bottom:8px}
 .alert-info{background:#d6eaf8;color:#1a5276}
 .alert-success{background:#d5f5e3;color:#1a7a42}
 .hidden{display:none}
-#ticket-code{background:#1a1a2e;color:#27ae60;padding:20px;border-radius:14px;font-size:22px;font-family:monospace;text-align:center;letter-spacing:1px;margin:16px 0;word-break:break-all;line-height:1.6}
+#ticket-code{background:#1a1a2e;color:#27ae60;padding:20px;border-radius:14px;font-size:20px;font-family:monospace;text-align:center;letter-spacing:1px;margin:16px 0;word-break:break-all;line-height:1.6}
 .footer{text-align:center;margin-top:20px;padding-top:16px;border-top:1px solid #e9ecef;font-size:13px;color:#7f8c8d}
 .form-group{margin-bottom:16px}label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
 input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;font-size:16px}
 .payment-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
 .payment-buttons .btn{padding:12px;font-size:14px;color:white}
+.summary{background:#fef9f0;border:1px solid #f7dc6f;border-radius:12px;padding:12px;margin-bottom:16px;font-size:14px}
 </style>
 </head>
 <body>
 <div class="container">
 <h1>🛜 Ticket WiFi</h1>
-<p class="subtitle">Achetez votre accès Internet en 1 minute</p>
+<p class="subtitle" id="zone-subtitle">Achetez votre accès Internet en 1 minute</p>
 <div id="alert"></div>
 <div id="step-products">
 <h2>📶 Choisissez votre forfait</h2><br>
@@ -45,31 +46,34 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 </div>
 <div id="step-payment" class="hidden">
 <h2>💳 Paiement</h2><br>
+<div class="summary" id="payment-summary"></div>
 <div class="form-group"><label>Numéro de téléphone</label><input type="tel" id="customer-phone" placeholder="Ex: 96724257"></div>
 <div class="payment-buttons">
 <button class="btn" style="background:#e67e22" onclick="initiatePayment('airtelmoney')">📱 Airtel Money</button>
 <button class="btn" style="background:#f39c12" onclick="initiatePayment('orangemoney')">📱 Orange Money</button>
 <button class="btn" style="background:#8e44ad" onclick="initiatePayment('moov')">📱 Moov Flooz</button>
 <button class="btn" style="background:#2ecc71" onclick="initiatePayment('amanata')">📱 AmanaTa</button>
-<button class="btn" style="background:#3498db;grid-column:span 2" onclick="initiatePayment('myNita')">📱 MyNita</button>
+<button class="btn" style="background:#3498db;grid-column:span 2" onclick="initiatePayment('mynita')">📱 MyNita</button>
 </div>
 <button class="btn btn-outline" id="back-btn">← Retour</button>
 </div>
 <div id="step-loading" class="hidden"><p id="loading-text" style="text-align:center;padding:30px">⏳ Confirmation du paiement...</p></div>
-<div id="step-success" class="hidden" style="text-align:center"><h2>✅ Ticket reçu !</h2><div id="ticket-code">WIFI-XXXX</div><p style="font-size:13px;color:#7f8c8d;margin:10px 0">Paiement confirmé par PMAfrik<br>Entrez ces identifiants dans la page WiFi</p><button class="btn btn-success" id="reset-btn">🔁 Nouvel achat</button></div>
+<div id="step-success" class="hidden" style="text-align:center"><h2>✅ Ticket reçu !</h2><div id="ticket-code">WIFI-XXXX</div><p style="font-size:13px;color:#7f8c8d;margin:10px 0">Paiement confirmé par PMAfrik<br>Entrez ces identifiants dans la page WiFi</p><button class="btn btn-success" id="copy-btn" style="margin-bottom:10px">📋 Copier le code</button><button class="btn btn-success" id="reset-btn">🔁 Nouvel achat</button></div>
 <div class="footer"><p>🔒 Paiement sécurisé - Mobile Money</p></div>
 </div>
 <script>
 const API_URL='https://autoticket-backend-ktsj.onrender.com/api';
 const params=new URLSearchParams(window.location.search);
 const ZONE_ID=params.get('zone')||params.get('zoneId')||'';
-const USER_ID=params.get('user')||params.get('userId')||'';
-const RETURN_ORDER_ID=params.get('orderId')||'';
+let USER_ID=params.get('user')||params.get('userId')||'';
+const RETURN_ORDER_ID=params.get('orderId')||params.get('order_id')||'';
 let selectedProductId=null;
+let selectedProduct=null;
+let zoneInfo=null;
 let isPaying=false;
+let lastTicketCode='';
 
 function showMessage(m,t){const a=document.getElementById('alert');a.className='alert alert-'+t;a.textContent=m;setTimeout(()=>{a.innerHTML='';a.className='';},8000)}
-
 function normalizePhone(raw){
   let p = String(raw||'').replace(/[\s\-\(\)]/g,'');
   if(p.startsWith('+227')) return p;
@@ -77,7 +81,6 @@ function normalizePhone(raw){
   if(p.length===8) return '+227'+p;
   return p;
 }
-
 async function apiCall(endpoint,method,data){
   const o={method:method||'GET',headers:{'Content-Type':'application/json'}};
   if(data) o.body=JSON.stringify(data);
@@ -90,11 +93,38 @@ async function apiCall(endpoint,method,data){
   return json;
 }
 
+// ✅ CORRIGÉ 1 : Récupérer le vendeur depuis la zone, pas depuis l'URL
+async function loadZoneInfo(){
+  if(!ZONE_ID) return;
+  const tries = [`/zones/${ZONE_ID}`, `/mikrotik/zones/${ZONE_ID}`, `/zones/detail/${ZONE_ID}`];
+  for(const ep of tries){
+    try{
+      const res = await apiCall(ep,'GET');
+      const z = res.zone || res.data || res;
+      if(z && (z._id || z.nom || z.name)){
+        zoneInfo = z;
+        USER_ID = z.userId || z.ownerId || z.sellerId || (z.user && z.user._id) || USER_ID;
+        const zoneName = z.nom || z.name || '';
+        if(zoneName) document.getElementById('zone-subtitle').textContent = 'Zone : ' + zoneName + ' • Achetez votre accès en 1 minute';
+        break;
+      }
+    }catch(e){}
+  }
+}
+
 async function loadProducts(){
   const c=document.getElementById('products-list');
   c.innerHTML='<p>⏳ Chargement...</p>';
-  if(!ZONE_ID && !RETURN_ORDER_ID){c.innerHTML='<div class="alert alert-info">📭 Lien invalide, pas de zone. Scannez le nouveau QR depuis le dashboard.</div>';return;}
-  if(RETURN_ORDER_ID){ checkReturnOrder(); return; }
+  // ✅ CORRIGÉ 2 : Si PMAfrik revient sans orderId, on reprend celui sauvegardé
+  const savedOrder = localStorage.getItem('autoticket_orderId');
+  if(RETURN_ORDER_ID){ checkReturnOrder(RETURN_ORDER_ID); return; }
+  if(savedOrder && !ZONE_ID){
+    // On revient de PMAfrik mais sans zone dans l'URL
+    checkReturnOrder(savedOrder);
+    return;
+  }
+  if(!ZONE_ID){c.innerHTML='<div class="alert alert-info">📭 Lien invalide, pas de zone. Scannez le nouveau QR depuis le dashboard.</div>';return;}
+  await loadZoneInfo();
   try{
     const res = await apiCall(`/products/by-zone/${ZONE_ID}`,'GET');
     const products = Array.isArray(res)?res:(res.forfaits||res.products||res.data||[]);
@@ -110,7 +140,12 @@ async function loadProducts(){
       const sub=document.createElement('div'); sub.className='card-sub'; sub.textContent='⏱ Durée : '+dur;
       const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.style.marginTop='10px'; btn.textContent='Sélectionner';
       div.appendChild(title); div.appendChild(price); div.appendChild(sub); div.appendChild(btn);
-      div.onclick=()=>{selectedProductId=p._id||p.id;document.querySelectorAll('.card').forEach(el=>el.classList.remove('selected'));div.classList.add('selected');document.getElementById('step-products').classList.add('hidden');document.getElementById('step-payment').classList.remove('hidden');};
+      div.onclick=()=>{
+        selectedProductId=p._id||p.id; selectedProduct=p;
+        document.querySelectorAll('.card').forEach(el=>el.classList.remove('selected')); div.classList.add('selected');
+        document.getElementById('payment-summary').innerHTML = `<strong>${p.name||p.nom||'Forfait'}</strong> — <strong>${Number(p.price||p.prix||0).toLocaleString()} FCFA</strong><br><small>Durée : ${dur} • Zone : ${(zoneInfo && (zoneInfo.nom||zoneInfo.name)) || ZONE_ID}</small>`;
+        document.getElementById('step-products').classList.add('hidden'); document.getElementById('step-payment').classList.remove('hidden');
+      };
       c.appendChild(div);
     });
   }catch(e){
@@ -130,15 +165,24 @@ async function pollOrder(orderId){
       const status=(r.status||'').toString().toLowerCase();
       console.log('Statut:',status,r);
       if(status==='paid'||status==='success'||status==='completed'){
-        const ticket=r.ticket||null;
-        const code=ticket?.code||'';
+        const ticket=r.ticket||r.data?.ticket||null;
+        const code=ticket?.code||r.code||r.ticketCode||'';
         if(!code) throw new Error('Paiement réussi mais ticket introuvable');
-        // ✅ CORRIGÉ : On utilise username/password du backend, pas substring
-        const username = ticket.username || (code.length>=4 ? code.substring(0,4) : code);
-        const password = ticket.password || (code.length>=8 ? code.substring(4,8) : '123456');
+        lastTicketCode = code;
+        // ✅ CORRIGÉ 3 : Si backend donne username/password, on les utilise. Sinon on affiche le code tel quel, pas de substring inventé
+        let html = '';
+        if(ticket && ticket.username && ticket.password){
+          html = 'Utilisateur : <b>'+ticket.username+'</b><br>Mot de passe : <b>'+ticket.password+'</b><br><small style="color:#aaa;font-size:12px">Code complet : '+code+'</small>';
+        } else if(/^[A-Za-z]{4}[0-9]{4}$/.test(code)){
+          const username = code.substring(0,4);
+          const password = code.substring(4,8);
+          html = 'Utilisateur : <b>'+username+'</b><br>Mot de passe : <b>'+password+'</b><br><small style="color:#aaa;font-size:12px">Code complet : '+code+'</small>';
+        } else {
+          html = 'Code : <b>'+code+'</b><br><small style="color:#aaa;font-size:12px">Entrez ce code dans la page WiFi</small>';
+        }
         document.getElementById('step-loading').classList.add('hidden');
         document.getElementById('step-success').classList.remove('hidden');
-        document.getElementById('ticket-code').innerHTML = 'Utilisateur : <b>'+username+'</b><br>Mot de passe : <b>'+password+'</b><br><small style="color:#aaa;font-size:12px">Code complet : '+code+'</small>';
+        document.getElementById('ticket-code').innerHTML = html;
         localStorage.removeItem('autoticket_orderId');
         return;
       }
@@ -154,10 +198,10 @@ async function pollOrder(orderId){
   throw new Error('Paiement toujours en attente. Vérifie ton téléphone.');
 }
 
-async function checkReturnOrder(){
+async function checkReturnOrder(orderId){
   document.getElementById('step-products').classList.add('hidden');
   document.getElementById('step-loading').classList.remove('hidden');
-  try{ await pollOrder(RETURN_ORDER_ID); }
+  try{ await pollOrder(orderId); }
   catch(e){ showMessage('❌ '+e.message,'error'); document.getElementById('step-loading').classList.add('hidden'); document.getElementById('step-products').classList.remove('hidden'); loadProducts(); }
 }
 
@@ -167,12 +211,15 @@ async function initiatePayment(type){
   const phone=normalizePhone(rawPhone);
   if(!phone||phone.length<11){showMessage('Numéro invalide. Ex: 96724257','error');return;}
   if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
+  // Si on n'a toujours pas le vendeur, on essaie de le recharger depuis la zone
+  if(!USER_ID) await loadZoneInfo();
+  if(!USER_ID){ showMessage('❌ Zone invalide : vendeur introuvable. Scanne le nouveau QR.','error'); return; }
   isPaying=true;
   document.getElementById('step-payment').classList.add('hidden');
   document.getElementById('step-loading').classList.remove('hidden');
   document.getElementById('loading-text').textContent='⏳ Création du paiement PMAfrik...';
   try{
-    const payload={userId:USER_ID||undefined,zoneId:ZONE_ID,productId:selectedProductId,forfaitId:selectedProductId,customerPhone:phone,method:type,paymentType:type};
+    const payload={userId:USER_ID,zoneId:ZONE_ID,productId:selectedProductId,forfaitId:selectedProductId,customerPhone:phone,method:type,paymentType:type};
     const res=await apiCall('/payment/initiate','POST',payload);
     if(res.success===false) throw new Error(res.message||'Paiement non créé');
     const orderId=res.orderId||res.data?.orderId;
@@ -192,7 +239,8 @@ async function initiatePayment(type){
 }
 
 document.getElementById('back-btn').onclick=()=>{document.getElementById('step-payment').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');};
-document.getElementById('reset-btn').onclick=()=>{document.getElementById('step-success').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');selectedProductId=null;loadProducts();};
+document.getElementById('reset-btn').onclick=()=>{document.getElementById('step-success').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');selectedProductId=null;selectedProduct=null;loadProducts();};
+document.getElementById('copy-btn').onclick=()=>{ if(!lastTicketCode){alert('Aucun code à copier');return;} navigator.clipboard.writeText(lastTicketCode).then(()=>alert('✅ Code copié : '+lastTicketCode)); };
 document.getElementById('refresh-btn').onclick=loadProducts;
 loadProducts();
 </script>
