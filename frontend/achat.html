@@ -93,27 +93,29 @@ async function apiCall(endpoint,method,data){
   return json;
 }
 
-// ✅ CORRIGÉ : 1 seule route, la bonne. Plus de /mikrotik/zones ni /zones/detail
+// ✅ CORRIGÉ : essaie /zones PUIS /mikrotik/zone au SINGULIER
 async function loadZoneInfo(){
   if(!ZONE_ID) return false;
-  try{
-    const res = await apiCall(`/zones/${ZONE_ID}`,'GET');
-    const z = res.zone || res.data || res;
-    if(z && (z._id || z.nom || z.name)){
-      zoneInfo = z;
-      // ✅ Le vendeur = userId / ownerId / owner de la zone
-      USER_ID = z.userId || z.ownerId || z.owner || z.sellerId || (z.user && z.user._id) || USER_ID;
-      if (typeof USER_ID === 'object' && USER_ID._id) USER_ID = USER_ID._id;
-      USER_ID = String(USER_ID || '');
-      const zoneName = z.nom || z.name || '';
-      if(zoneName) document.getElementById('zone-subtitle').textContent = 'Zone : ' + zoneName + ' • Achetez votre accès en 1 minute';
-      return true;
-    }
-    return false;
-  }catch(e){
-    console.log('Zone erreur:', e.message);
-    return false;
+  const tries = [`/zones/${ZONE_ID}`, `/mikrotik/zone/${ZONE_ID}`];
+  for(const ep of tries){
+    try{
+      const res = await apiCall(ep,'GET');
+      let z = res.zone || res.data || res;
+      if(Array.isArray(z)) z = z.find(x => String(x._id) === String(ZONE_ID)) || z[0];
+      if(Array.isArray(res)) z = res.find(x => String(x._id) === String(ZONE_ID)) || res[0];
+      if(z && (z._id || z.nom || z.name)){
+        zoneInfo = z;
+        USER_ID = z.userId || z.ownerId || z.owner || z.sellerId || (z.user && z.user._id) || USER_ID;
+        if (typeof USER_ID === 'object' && USER_ID && USER_ID._id) USER_ID = USER_ID._id;
+        USER_ID = String(USER_ID || '');
+        const zoneName = z.nom || z.name || '';
+        if(zoneName) document.getElementById('zone-subtitle').textContent = 'Zone : ' + zoneName + ' • Achetez votre accès en 1 minute';
+        console.log('✅ Zone trouvée via', ep, 'vendeur=', USER_ID);
+        return true;
+      }
+    }catch(e){ console.log('❌ Essai', ep, e.message); }
   }
+  return false;
 }
 
 async function loadProducts(){
@@ -132,8 +134,21 @@ async function loadProducts(){
     return;
   }
   try{
-    const res = await apiCall(`/products/by-zone/${ZONE_ID}`,'GET');
-    const products = Array.isArray(res)?res:(res.forfaits||res.products||res.data||[]);
+    let products = [];
+    // ✅ 1er essai : par zone
+    try{
+      const res = await apiCall(`/products/by-zone/${ZONE_ID}`,'GET');
+      products = Array.isArray(res)?res:(res.forfaits||res.products||res.data||[]);
+    }catch(e){ console.log('by-zone échoué, on essaie par vendeur', e.message); }
+    // ✅ 2e essai : par vendeur (si zone mikrotik, by-zone ne marche pas)
+    if(!products || products.length===0){
+      if(USER_ID){
+        try{
+          const res2 = await apiCall(`/products/${USER_ID}`,'GET');
+          products = Array.isArray(res2)?res2:(res2.products||res2.data||[]);
+        }catch(e){ console.log('products par vendeur échoué', e.message); }
+      }
+    }
     if(!products||products.length===0){
       c.innerHTML=`<div class="alert alert-info">📭 Aucun forfait disponible.<br><small>Zone: ${ZONE_ID}</small></div>`; return;
     }
