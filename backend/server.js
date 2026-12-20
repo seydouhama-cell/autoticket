@@ -30,7 +30,6 @@ mongoose.connect(MONGODB_URI, {
 .then(() => console.log('✅ Connecté à MongoDB Atlas'))
 .catch(err => console.log('❌ Erreur MongoDB:', err.message));
 
-// ✅ CORRIGÉ : Valeurs par défaut + CORS qui accepte Vercel
 const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://autoticket-pi.vercel.app').replace(/\/$/, '');
 const BACKEND_URL = (process.env.BACKEND_URL || 'https://autoticket-backend-ktsj.onrender.com').replace(/\/$/, '');
 app.use(cors({
@@ -79,9 +78,17 @@ function zoneFilterForUser(userId) {
   return { $or: [{ userId: userId }, { ownerId: userId }, { owner: userId }] };
 }
 
-// =============================================
-// AUTH JWT - CORRIGÉ
-// =============================================
+// ✅ Cache le mot de passe routeur partout
+function cleanZone(z) {
+  if (!z) return z;
+  const o = z.toObject ? z.toObject() : { ...z };
+  delete o.password;
+  delete o.passwordEncrypt;
+  delete o.routerPassword;
+  delete o.routerPass;
+  return o;
+}
+
 function auth(req, res, next) {
   try {
     const header = req.headers.authorization || '';
@@ -105,9 +112,6 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-// =============================================
-// MIKROTIK
-// =============================================
 async function createMikrotikUser(userId, username, password, zoneId) {
   try {
     const user = await User.findById(userId);
@@ -135,9 +139,6 @@ async function createMikrotikUser(userId, username, password, zoneId) {
   }
 }
 
-// =============================================
-// LIVRER TICKET - ANTI DOUBLE LIVRAISON
-// =============================================
 async function livrerTicket(order) {
   const locked = await Order.findOneAndUpdate(
     { _id: order._id, status: 'pending' },
@@ -167,7 +168,9 @@ async function livrerTicket(order) {
     await user.save();
     console.log(`💰 Vendeur crédité: +${order.amount} FCFA`);
   }
-  await createMikrotikUser(order.userId, ticket.code, ticket.password || ticket.code.substring(4,8) || '123456', order.zoneId);
+  const mkUser = ticket.username || ticket.code;
+  const mkPass = ticket.password || '123456';
+  await createMikrotikUser(order.userId, mkUser, mkPass, order.zoneId);
   return locked;
 }
 
@@ -175,9 +178,6 @@ app.get('/', (req, res) => {
   res.json({ message: '🚀 AutoTicket avec PMAfrik' });
 });
 
-// =============================================
-// AUTH
-// =============================================
 app.post('/api/auth/register', async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
@@ -218,24 +218,29 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // =============================================
-// ZONES - SÉCURISÉ
+// ZONES - CORRIGÉ : public pour achat.html + privé pour dashboard
 // =============================================
-app.get('/api/zones/:userId', auth, requireAuth, async (req, res) => {
+app.get('/api/zones/:id', auth, async (req, res) => {
   try {
-    if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
-    let zones = await Zone.find(zoneFilterForUser(req.params.userId));
+    const id = req.params.id;
+    let zone = null;
+    try { zone = await Zone.findById(id).lean(); } catch(e) { zone = null; }
+    if (zone) return res.json({ success: true, zone: cleanZone(zone) });
+    if (!req.authUserId) return res.status(401).json({ message: 'Connexion requise' });
+    if (String(req.authUserId) !== String(id)) return res.status(403).json({ message: 'Pas autorisé' });
+    let zones = await Zone.find(zoneFilterForUser(id)).lean();
     if (zones.length === 0) {
-      const orphelines = await Zone.find({ $or: [{ userId: { $exists: false } }, { userId: null }, { ownerId: { $exists: false } }] });
+      const orphelines = await Zone.find({ $or: [{ userId: { $exists: false } }, { userId: null }, { ownerId: { $exists: false } }] }).lean();
       zones = orphelines;
     }
-    res.json(zones);
+    res.json(zones.map(cleanZone));
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
 app.get('/api/zones', auth, requireAuth, async (req, res) => {
   try {
-    const zones = await Zone.find(zoneFilterForUser(req.authUserId));
-    res.json(zones);
+    const zones = await Zone.find(zoneFilterForUser(req.authUserId)).lean();
+    res.json(zones.map(cleanZone));
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
@@ -245,7 +250,7 @@ app.post('/api/zones', auth, requireAuth, async (req, res) => {
     if (!ownerId) return res.status(400).json({ message: 'userId requis' });
     const zone = new Zone({ ...req.body, userId: ownerId, ownerId: ownerId, owner: ownerId, status: req.body.status || 'active' });
     await zone.save();
-    res.status(201).json(zone);
+    res.status(201).json(cleanZone(zone));
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
@@ -255,8 +260,8 @@ app.put('/api/zones/:id', auth, requireAuth, async (req, res) => {
     if (!existing) return res.status(404).json({ message: 'Zone introuvable' });
     const owner = String(existing.userId || existing.ownerId || existing.owner || '');
     if (owner && owner !== String(req.authUserId)) return res.status(403).json({ message: 'Pas autorisé' });
-    const zone = await Zone.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    res.json(zone);
+    const zone = await Zone.findByIdAndUpdate(req.params.id, req.body, { new: true }).lean();
+    res.json(cleanZone(zone));
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
@@ -271,9 +276,6 @@ app.delete('/api/zones/:id', auth, requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
-// =============================================
-// FORFAITS
-// =============================================
 app.post('/api/products', auth, requireAuth, async (req, res) => {
   try {
     const { userId, zoneId, name, price, duration, profileName } = req.body;
@@ -319,9 +321,6 @@ app.delete('/api/products/:id', auth, requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
-// =============================================
-// TICKETS
-// =============================================
 app.post('/api/tickets/bulk', auth, requireAuth, async (req, res) => {
   try {
     const { userId, codes, productId, zoneId } = req.body;
@@ -346,9 +345,6 @@ app.get('/api/tickets/:userId', auth, requireAuth, async (req, res) => {
   } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
 });
 
-// =============================================
-// IMPORT PDF
-// =============================================
 app.post('/api/tickets/import-pdf', auth, requireAuth, upload.single('file'), async (req, res) => {
   try {
     const { userId, productId, zoneId } = req.body;
@@ -372,9 +368,6 @@ app.post('/api/tickets/import-pdf', auth, requireAuth, upload.single('file'), as
   } catch (error) { res.status(500).json({ message: 'Erreur import', error: error.message }); }
 });
 
-// =============================================
-// STATS
-// =============================================
 app.get('/api/stats/:userId', auth, requireAuth, async (req, res) => {
   try {
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
@@ -428,9 +421,6 @@ app.get('/api/stats/advanced/:userId/:period', auth, requireAuth, async (req, re
   } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
 });
 
-// =============================================
-// COMMISSIONS / RETRAIT - CORRIGÉ
-// =============================================
 app.get('/api/commissions/:userId', auth, requireAuth, async (req, res) => {
   try {
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
@@ -458,9 +448,6 @@ app.post('/api/withdrawals', auth, requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
-// =============================================
-// PAIEMENT PMAFRIK
-// =============================================
 app.post('/api/payment/initiate', async (req, res) => {
   try {
     let { userId, productId, customerPhone, zoneId: bodyZoneId } = req.body;
@@ -525,9 +512,6 @@ app.get('/api/payment/status/:orderId', async (req, res) => {
   } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
-// =============================================
-// WEBHOOK PMAFRIK - SÉCURISÉ
-// =============================================
 app.post('/api/payment/webhook-pma', async (req, res) => {
   try {
     const signature = req.headers['x-pmaafrik-signature'] || req.headers['x-signature'] || req.headers['x-pma-signature'];
@@ -578,9 +562,6 @@ app.post('/api/payment/webhook-pma', async (req, res) => {
 
 app.post('/api/payment/webhook', (req,res,next)=>{ req.url='/api/payment/webhook-pma'; app.handle(req,res,next); });
 
-// =============================================
-// ABONNEMENT - VRAI PAIEMENT PMA
-// =============================================
 app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
   try {
     const { userId, plan, phone } = req.body;
@@ -613,24 +594,41 @@ app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ message:'Erreur', error: e.response?.data || e.message }); }
 });
 
+// ✅ CORRIGÉ ABONNEMENT : trial compte comme actif + crée essai si manquant + répare expired
 app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
   try {
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
-    const sub = await Subscription.findOne({ userId: req.params.userId });
-    if (!sub) return res.json({ status:'inactive', message:'Aucun abonnement' });
-    const now = new Date();
-    let status = sub.status; let daysLeft = 0;
-    if (status === 'active') {
-      if (sub.subscriptionEndDate && now > sub.subscriptionEndDate) { status='expired'; sub.status='expired'; await sub.save(); }
-      else daysLeft = Math.ceil((sub.subscriptionEndDate - now)/(1000*60*60*24));
+    let sub = await Subscription.findOne({ userId: req.params.userId });
+    if (!sub) {
+      sub = new Subscription({
+        userId: req.params.userId,
+        status: 'trial',
+        subscriptionStartDate: new Date(),
+        subscriptionEndDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        plan: 'trial',
+        amountPaid: 0
+      });
+      await sub.save();
     }
-    res.json({ status, daysLeft, subscriptionEndDate: sub.subscriptionEndDate, plan: sub.plan||'monthly', isActive: status==='active' });
-  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
+    const now = new Date();
+    let status = sub.status;
+    let daysLeft = 0;
+    if (status === 'active' || status === 'trial') {
+      if (sub.subscriptionEndDate && now > sub.subscriptionEndDate) {
+        status = 'expired'; sub.status = 'expired'; await sub.save();
+      } else {
+        daysLeft = Math.ceil((sub.subscriptionEndDate - now) / (1000 * 60 * 60 * 24));
+      }
+    }
+    // ✅ Si c'était marqué expired à tort mais que la date de fin est encore dans le futur, on répare
+    if (status === 'expired' && sub.subscriptionEndDate && now < sub.subscriptionEndDate) {
+      status = 'trial'; sub.status = 'trial'; await sub.save();
+      daysLeft = Math.ceil((sub.subscriptionEndDate - now) / (1000 * 60 * 60 * 24));
+    }
+    res.json({ status, daysLeft, subscriptionEndDate: sub.subscriptionEndDate, plan: sub.plan || 'monthly', isActive: status === 'active' || status === 'trial' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
-// =============================================
-// ADMIN
-// =============================================
 app.get('/api/admin/commissions/stats', requireAdmin, async (req, res) => {
   try {
     const withdrawals = await Withdrawal.find({ status:'completed' });
