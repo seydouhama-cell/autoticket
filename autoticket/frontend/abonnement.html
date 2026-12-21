@@ -64,6 +64,11 @@
         </p>
       </div>
 
+      <div style="background:#d5f5e3;border-radius:14px;padding:12px 16px;margin-bottom:16px;text-align:center;border:1px solid #a9dfbf;">
+        <span style="font-weight:700;color:#1a7a42;">✅ Aucune commission sur vos ventes - 0%</span>
+        <div style="font-size:13px;color:#1a7a42;">Vous touchez 100% de vos ventes. 15 jours d'essai gratuit — sans engagement.</div>
+      </div>
+
       <div id="current-subscription" style="background:#f8f9fa;border-radius:14px;padding:16px;margin-bottom:16px;text-align:center;border:1px solid #e9ecef;">
         <span style="font-size:13px;color:#7f8c8d;">📋 Abonnement actuel</span>
         <div style="font-weight:700;font-size:18px;" id="sub-status">Chargement...</div>
@@ -75,7 +80,7 @@
       <div class="plan-card" data-plan="trial" onclick="selectPlan('trial')">
         <div>
           <div class="name">🎁 Essai gratuit</div>
-          <div class="duration">7 jours d'essai - déjà activé à l'inscription</div>
+          <div class="duration">15 jours d'essai - déjà activé à l'inscription</div>
         </div>
         <div>
           <span class="badge free">GRATUIT</span>
@@ -159,7 +164,6 @@
 
   <script>
     const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
-    // ✅ CORRIGÉ : Pas d'ID en dur, si pas connecté -> login
     let USER_ID = localStorage.getItem('userId');
     let TOKEN = localStorage.getItem('token');
     try {
@@ -170,9 +174,8 @@
     if (!USER_ID || !TOKEN) { window.location.href = 'login.html'; }
     let selectedPlan = null;
 
-    // ✅ CORRIGÉ : Prix = exactement ceux du backend server.js
     const PLANS = {
-      trial: { name: 'Essai gratuit', price: 0, duration: 7, key: 'trial' },
+      trial: { name: 'Essai gratuit', price: 0, duration: 15, key: 'trial' },
       monthly: { name: '1 mois', price: 5000, duration: 30, key: 'monthly' },
       quarterly: { name: '3 mois', price: 13000, duration: 90, key: 'quarterly' },
       semester: { name: '6 mois', price: 24000, duration: 180, key: 'semester' },
@@ -218,7 +221,7 @@
       } catch (error) {
         console.error('Erreur abonnement:', error);
         document.getElementById('sub-status').textContent = 'Essai gratuit';
-        document.getElementById('sub-days').textContent = '7 jours à l\'inscription';
+        document.getElementById('sub-days').textContent = '15 jours à l\'inscription';
       }
     }
 
@@ -240,7 +243,6 @@
     }
 
     document.getElementById('subscribe-btn').onclick = async function() {
-      // ✅ CORRIGÉ : L'essai est déjà créé à l'inscription, pas d'appel /start-trial qui n'existe pas
       if (!selectedPlan) { showMessage('Veuillez sélectionner un plan.', 'error'); return; }
       if (selectedPlan === 'trial') {
         showMessage('✅ Ton essai gratuit est déjà actif !', 'success');
@@ -266,7 +268,6 @@
           phone: phone,
           method: method
         });
-        // ✅ CORRIGÉ : Le backend renvoie paymentUrl, on redirige vers PMAfrik
         const paymentUrl = result.paymentUrl || result.url || result.data?.paymentUrl;
         if (paymentUrl) {
           localStorage.setItem('autoticket_sub_orderId', result.orderId || '');
@@ -296,7 +297,6 @@
     function init() {
       document.getElementById('user-name').textContent = localStorage.getItem('userName') || 'Vendeur';
       document.getElementById('user-email').textContent = localStorage.getItem('userEmail') || 'email@test.com';
-      // ✅ Si retour de PMAfrik après paiement abonnement
       const urlParams = new URLSearchParams(window.location.search);
       if (urlParams.get('sub') === 'success') {
         showMessage('✅ Paiement reçu, vérification en cours...', 'success');
