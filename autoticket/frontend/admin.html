@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - AutoTicket 🇳🇪</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Segoe UI',sans-serif;background:#f0f2f5;color:#1a1a2e;padding:20px}
+    .container{max-width:1200px;margin:0 auto}
+    .header{background:linear-gradient(135deg,#0d1b2a,#1b3a4b);color:white;padding:24px;border-radius:20px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
+    .header h1{font-size:28px}.header h1 span{color:#e67e22}
+    .badge{background:#e67e22;color:white;padding:6px 20px;border-radius:30px;font-size:14px;font-weight:600}
+    .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+    .stat-card{background:white;padding:20px;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.06);border:1px solid #e9ecef}
+    .stat-card .number{font-size:26px;font-weight:700}
+    .gold{color:#e67e22}.green{color:#27ae60}.blue{color:#3498db}.red{color:#e74c3c}.purple{color:#9b59b6}
+    .stat-card .label{font-size:13px;color:#7f8c8d;margin-top:4px}
+    .box{background:white;border-radius:16px;padding:20px;border:1px solid #e9ecef;margin-bottom:24px;overflow-x:auto}
+    .box h2{font-size:18px;margin-bottom:16px;border-left:4px solid #e67e22;padding-left:12px}
+    .box h2.green-b{border-color:#27ae60}.box h2.red-b{border-color:#e74c3c}.box h2.blue-b{border-color:#3498db}
+    table{width:100%;border-collapse:collapse;font-size:14px;min-width:600px}
+    th{text-align:left;padding:10px 12px;background:#f8f9fa;border-bottom:2px solid #e9ecef}
+    td{padding:10px 12px;border-bottom:1px solid #f0f2f5}
+    .status{padding:2px 12px;border-radius:20px;font-size:12px;font-weight:600}
+    .completed{background:#d5f5e3;color:#1a7a42}.pending{background:#fef9e7;color:#b7950b}.failed{background:#fadbd8;color:#922b21}
+    input,select{width:100%;padding:10px 14px;border:1px solid #ddd;border-radius:8px;font-size:14px}
+    .btn{padding:12px 24px;border:none;border-radius:30px;font-weight:700;cursor:pointer;color:white}
+    .btn-green{background:#27ae60}.btn-dark{background:#2c3e50}.btn-red{background:#e74c3c}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .search{width:100%;padding:12px 14px;border:1px solid #ddd;border-radius:10px;margin-bottom:12px}
+    @media(max-width:768px){.stats-grid{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
+    @media(max-width:480px){.stats-grid{grid-template-columns:1fr}.header{flex-direction:column;text-align:center}}
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div><h1>📊 Admin <span>AutoTicket</span></h1><p style="color:#aaa;font-size:14px;">Patron - Tu vois tout</p></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <span class="badge" id="live-badge">🟢 En direct</span>
+      <a href="dashboard.html" class="btn btn-dark" style="text-decoration:none;">⬅ Retour</a>
+      <button class="btn btn-red" onclick="logoutAdmin()">🚪 Quitter</button>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-grid">
+    <div class="stat-card"><div class="number gold" id="s-ventes-jour">0 F</div><div class="label">💰 Ventes aujourd'hui</div></div>
+    <div class="stat-card"><div class="number blue" id="s-ventes-total">0 F</div><div class="label">📈 Ventes totales</div></div>
+    <div class="stat-card"><div class="number green" id="s-commission">0 F</div><div class="label">💰 Tes commissions (5%)</div></div>
+    <div class="stat-card"><div class="number purple" id="s-vendeurs">0</div><div class="label">👥 Vendeurs actifs</div></div>
+    <div class="stat-card"><div class="number blue" id="s-tickets">0</div><div class="label">🎫 Tickets vendus</div></div>
+    <div class="stat-card"><div class="number green" id="s-succes">0%</div><div class="label">✅ Taux de paiement réussi</div></div>
+    <div class="stat-card"><div class="number red" id="s-erreurs">0</div><div class="label">❌ Erreurs / Échecs</div></div>
+    <div class="stat-card"><div class="number gold" id="s-retraits">0 F</div><div class="label">💸 Total retiré</div></div>
+  </div>
+
+  <!-- GRAPHIQUE -->
+  <div class="box"><h2>📈 Évolution des ventes - 14 derniers jours</h2><canvas id="salesChart" height="90"></canvas></div>
+
+  <!-- RECHERCHE VENDEUR -->
+  <div class="box">
+    <h2 class="blue-b">👥 Tous les vendeurs + Localisation</h2>
+    <input class="search" id="search-vendeur" placeholder="🔍 Chercher un vendeur : nom, ville, téléphone, zone..." oninput="filterVendeurs()">
+    <div id="vendeurs-table"><p style="text-align:center;color:#888;padding:20px;">Chargement...</p></div>
+  </div>
+
+  <!-- VENTES RECENTES -->
+  <div class="box">
+    <h2>🧾 Dernières ventes - En direct</h2>
+    <div id="ventes-table"><p style="text-align:center;color:#888;padding:20px;">Chargement...</p></div>
+  </div>
+
+  <!-- ERREURS -->
+  <div class="box">
+    <h2 class="red-b">❌ Erreurs / Paiements échoués - À surveiller</h2>
+    <div id="erreurs-table"><p style="text-align:center;color:#888;padding:20px;">Chargement...</p></div>
+  </div>
+
+  <!-- RETRAIT COMMISSIONS -->
+  <div class="box">
+    <h2 class="green-b">💰 Retirer mes commissions</h2>
+    <p style="color:#888;font-size:14px;margin-bottom:12px;">Minimum 1 000 FCFA - Solde : <b id="solde-dispo">0 F</b></p>
+    <div class="grid2">
+      <div><label>Montant</label><input type="number" id="w-amount" placeholder="5000" min="1000"></div>
+      <div><label>Numéro Mobile Money</label><input type="tel" id="w-phone" placeholder="98765432"></div>
+      <div><label>Méthode</label><select id="w-method"><option value="airtelmoney">Airtel Money</option><option value="orangemoney">Zamani / Orange</option><option value="moov">Moov Flooz</option><option value="myNita">MyNita</option><option value="amanata">AmanaTa</option><option value="wave">Wave</option></select></div>
+      <div style="display:flex;align-items:end;"><button class="btn btn-green" id="w-btn" style="width:100%;">📤 Enregistrer le retrait</button></div>
+    </div>
+    <p style="font-size:13px;color:#888;margin-top:8px;">⚠️ Retrait enregistré, puis tu envoies l'argent manuellement via Mobile Money.</p>
+  </div>
+
+  <!-- HISTORIQUE RETRAITS -->
+  <div class="box"><h2>📋 Historique des retraits</h2><div id="retraits-table"></div></div>
+</div>
+
+<script>
+const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
+let ADMIN_KEY = sessionStorage.getItem('adminKey') || '';
+if (!ADMIN_KEY) {
+  ADMIN_KEY = prompt('🔐 Clé ADMIN :') || '';
+  if (!ADMIN_KEY) { alert('❌ Clé requise'); location.href='dashboard.html'; }
+  else sessionStorage.setItem('adminKey', ADMIN_KEY);
+}
+function H(){ return {'Content-Type':'application/json','x-admin-key':ADMIN_KEY}; }
+function logoutAdmin(){ sessionStorage.removeItem('adminKey'); location.href='dashboard.html'; }
+function fmt(n){ return Number(n||0).toLocaleString()+' F'; }
+function esc(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let allVendeurs = [];
+let salesChart = null;
+
+async function loadAll(){
+  try{
+    const r = await fetch(`${API_URL}/admin/commissions/stats`, {headers:H()});
+    if(r.status===401||r.status===403){ alert('❌ Clé admin incorrecte'); sessionStorage.removeItem('adminKey'); location.href='dashboard.html'; return; }
+    const d = await r.json();
+    const w = d.withdrawals || [];
+    const totalComm = d.totalCommission||0;
+    document.getElementById('s-commission').textContent = fmt(totalComm);
+    document.getElementById('s-retraits').textContent = fmt(d.totalWithdrawn||0);
+    document.getElementById('solde-dispo').textContent = fmt(totalComm);
+    document.getElementById('s-vendeurs').textContent = d.totalRetraits||0;
+
+    // Graphique commissions
+    const daily={};
+    w.forEach(x=>{ const day=new Date(x.createdAt).toISOString().split('T')[0]; daily[day]=(daily[day]||0)+(x.commissionAmount||0); });
+    const dates=Object.keys(daily).sort().slice(-14);
+    const vals=dates.map(x=>daily[x]);
+    const ctx=document.getElementById('salesChart').getContext('2d');
+    if(salesChart) salesChart.destroy();
+    salesChart=new Chart(ctx,{type:'bar',data:{labels:dates.map(x=>x.slice(5)),datasets:[{label:'Commissions (FCFA)',data:vals,backgroundColor:'rgba(230,126,34,.7)',borderColor:'#e67e22',borderWidth:2,borderRadius:4}]},options:{responsive:true,scales:{y:{beginAtZero:true}}}});
+
+    // Tableau retraits
+    let html = w.length? `<table><tr><th>Date</th><th>Vendeur</th><th>Montant</th><th>Commission</th><th>Méthode</th><th>Statut</th></tr>` : '<p style="text-align:center;color:#888;padding:16px;">Aucun retrait</p>';
+    w.slice(0,20).forEach(x=>{
+      const name=(x.userId&&x.userId.name)?x.userId.name:'Admin';
+      html+=`<tr><td>${new Date(x.createdAt).toLocaleDateString('fr-FR')}</td><td><b>${esc(name)}</b></td><td>${fmt(x.amount)}</td><td style="color:#e67e22;font-weight:600;">${fmt(x.commissionAmount)}</td><td>${esc(x.method)}</td><td><span class="status ${x.status||'pending'}">${esc(x.status||'pending')}</span></td></tr>`;
+    });
+    if(w.length) html+='</table>';
+    document.getElementById('retraits-table').innerHTML=html;
+
+    // Essaie de charger vendeurs + ventes si ton backend les a
+    loadVendeurs(); loadVentes(); loadErreurs();
+  }catch(e){ console.error(e); }
+}
+
+async function loadVendeurs(){
+  try{
+    const r = await fetch(`${API_URL}/admin/users`, {headers:H()});
+    if(!r.ok) throw new Error('no users endpoint');
+    const users = await r.json();
+    allVendeurs = Array.isArray(users)?users:(users.users||[]);
+    renderVendeurs();
+  }catch(e){
+    document.getElementById('vendeurs-table').innerHTML='<p style="text-align:center;color:#888;padding:16px;">⚠️ Endpoint /admin/users pas encore dans le backend.<br>Dis au backend de l\'ajouter pour voir les vendeurs + GPS ici.</p>';
+  }
+}
+function renderVendeurs(){
+  const q=(document.getElementById('search-vendeur').value||'').toLowerCase();
+  const list=allVendeurs.filter(u=>JSON.stringify(u).toLowerCase().includes(q));
+  if(!list.length){ document.getElementById('vendeurs-table').innerHTML='<p style="text-align:center;padding:16px;">Aucun vendeur trouvé</p>'; return; }
+  let h=`<table><tr><th>Vendeur</th><th>Téléphone</th><th>Ville / Zone</th><th>Localisation GPS</th><th>Statut</th></tr>`;
+  list.slice(0,50).forEach(u=>{
+    const zone=u.hotspotName||u.zone||u.city||'-';
+    const ville=u.city||u.ville||'-';
+    const gps=(u.lat&&u.lng)?`${u.lat}, ${u.lng}`:(u.gps||'Non renseigné');
+    const mapLink=(u.lat&&u.lng)?`<a href="https://maps.google.com/?q=${u.lat},${u.lng}" target="_blank">📍 Voir carte</a>`:'-';
+    h+=`<tr><td><b>${esc(u.name||u.email||'-')}</b><br><small>${esc(u.email||'')}</small></td><td>${esc(u.phone||'-')}</td><td>${esc(ville)} - ${esc(zone)}</td><td>${esc(gps)}<br>${mapLink}</td><td><span class="status completed">${esc(u.status||'actif')}</span></td></tr>`;
+  });
+  h+='</table>';
+  document.getElementById('vendeurs-table').innerHTML=h;
+  document.getElementById('s-vendeurs').textContent=allVendeurs.length;
+}
+function filterVendeurs(){ renderVendeurs(); }
+
+async function loadVentes(){
+  try{
+    const r=await fetch(`${API_URL}/admin/sales`,{headers:H()});
+    if(!r.ok) throw new Error('no sales');
+    const sales=await r.json();
+    const list=Array.isArray(sales)?sales:(sales.sales||[]);
+    let total=0, ok=0, todayTotal=0;
+    const today=new Date().toISOString().split('T')[0];
+    list.forEach(s=>{ total+=(s.amount||0); if(s.status==='completed') ok++; if(new Date(s.createdAt).toISOString().split('T')[0]===today) todayTotal+=(s.amount||0); });
+    document.getElementById('s-ventes-total').textContent=fmt(total);
+    document.getElementById('s-ventes-jour').textContent=fmt(todayTotal);
+    document.getElementById('s-tickets').textContent=list.length;
+    document.getElementById('s-succes').textContent=list.length?Math.round(ok/list.length*100)+'%':'0%';
+    let h=`<table><tr><th>Date</th><th>Vendeur / Zone</th><th>Forfait</th><th>Montant</th><th>Méthode</th><th>Statut</th></tr>`;
+    list.slice(0,30).forEach(s=>{ h+=`<tr><td>${new Date(s.createdAt).toLocaleString('fr-FR')}</td><td>${esc(s.sellerName||s.zone||'-')}</td><td>${esc(s.plan||s.forfait||'-')}</td><td><b>${fmt(s.amount)}</b></td><td>${esc(s.method||s.provider||'-')}</td><td><span class="status ${s.status==='completed'?'completed':s.status==='failed'?'failed':'pending'}">${esc(s.status||'pending')}</span></td></tr>`; });
+    h+='</table>';
+    document.getElementById('ventes-table').innerHTML=h;
+  }catch(e){
+    document.getElementById('ventes-table').innerHTML='<p style="text-align:center;color:#888;padding:16px;">⚠️ Endpoint /admin/sales pas encore dans le backend.<br>Les ventes totales s\'afficheront ici dès que le backend l\'ajoute.</p>';
+  }
+}
+async function loadErreurs(){
+  try{
+    const r=await fetch(`${API_URL}/admin/errors`,{headers:H()});
+    if(!r.ok) throw new Error('no errors');
+    const errs=await r.json();
+    const list=Array.isArray(errs)?errs:(errs.errors||[]);
+    document.getElementById('s-erreurs').textContent=list.length;
+    if(!list.length){ document.getElementById('erreurs-table').innerHTML='<p style="text-align:center;color:#27ae60;padding:16px;">✅ Aucune erreur - Tout marche bien</p>'; return; }
+    let h=`<table><tr><th>Date</th><th>Type</th><th>Message</th><th>Vendeur</th></tr>`;
+    list.slice(0,30).forEach(e=>{ h+=`<tr><td>${new Date(e.createdAt).toLocaleString('fr-FR')}</td><td>${esc(e.type||'Erreur')}</td><td>${esc(e.message||e.error||'-')}</td><td>${esc(e.user||e.seller||'-')}</td></tr>`; });
+    h+='</table>';
+    document.getElementById('erreurs-table').innerHTML=h;
+  }catch(e){
+    document.getElementById('erreurs-table').innerHTML='<p style="text-align:center;color:#888;padding:16px;">⚠️ Endpoint /admin/errors pas encore dans le backend.<br>Pour l\'instant, regarde les erreurs dans les logs Render.</p>';
+    document.getElementById('s-erreurs').textContent='-';
+  }
+}
+
+document.getElementById('w-btn').addEventListener('click', async function(){
+  const amount=parseInt(document.getElementById('w-amount').value);
+  const phone=document.getElementById('w-phone').value.trim();
+  const method=document.getElementById('w-method').value;
+  if(!amount||amount<1000){ alert('⚠️ Minimum 1000 F'); return; }
+  if(!phone||phone.length<8){ alert('⚠️ Numéro invalide'); return; }
+  if(!confirm(`Retirer ${fmt(amount)} vers ${phone} ?`)) return;
+  this.disabled=true; this.textContent='⏳...';
+  try{
+    const r=await fetch(`${API_URL}/admin/withdraw-commission`,{method:'POST',headers:H(),body:JSON.stringify({amount,phone,method})});
+    const d=await r.json();
+    if(d.success){ alert(`✅ Retrait enregistré ! Envoie ${fmt(amount)} manuellement vers ${phone}`); document.getElementById('w-amount').value=''; document.getElementById('w-phone').value=''; loadAll(); }
+    else alert('❌ '+(d.message||'Erreur'));
+  }catch(e){ alert('❌ Erreur connexion'); }
+  finally{ this.disabled=false; this.textContent='📤 Enregistrer le retrait'; }
+});
+
+loadAll();
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>

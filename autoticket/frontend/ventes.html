@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ventes - AutoTicket 🇳🇪</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #1a1a2e; }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar { width: 260px; background: #0d1b2a; color: #c9d1d9; padding: 24px 16px; display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0; overflow-y: auto; }
+    .sidebar .logo { font-size: 22px; font-weight: 700; color: #e67e22; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .sidebar .logo span { color: white; }
+    .sidebar .user-info { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 16px; margin: 16px 0 24px 0; text-align: center; }
+    .sidebar .user-info .avatar { font-size: 40px; display: block; margin-bottom: 4px; }
+    .sidebar .user-info .name { font-weight: 700; font-size: 16px; color: white; }
+    .sidebar .user-info .email { font-size: 12px; color: #7f8c8d; word-break: break-all; }
+    .sidebar .menu { list-style: none; flex: 1; }
+    .sidebar .menu li { padding: 12px 16px; border-radius: 10px; margin-bottom: 4px; cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 12px; font-size: 14px; color: #b0b8c4; }
+    .sidebar .menu li:hover { background: rgba(255,255,255,0.08); color: white; }
+    .sidebar .menu li.active { background: #e67e22; color: white; }
+    .sidebar .menu li .icon { font-size: 18px; width: 24px; text-align: center; }
+    .sidebar .menu li.logout { color: #e74c3c; }
+    .sidebar .menu li.logout:hover { background: rgba(231, 76, 60, 0.15); color: #e74c3c; }
+    .main { margin-left: 260px; flex: 1; padding: 24px 32px; }
+    .main-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+    .main-header h1 { font-size: 24px; color: #0d1b2a; }
+    .card { background: white; border-radius: 14px; padding: 24px; border: 1px solid #e9ecef; margin-bottom: 24px; }
+    .card h2 { font-size: 18px; color: #0d1b2a; margin-bottom: 12px; border-left: 4px solid #e67e22; padding-left: 12px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+    .stat-card { background: #f8f9fa; padding: 16px; border-radius: 12px; text-align: center; border: 1px solid #e9ecef; }
+    .stat-card .number { font-size: 28px; font-weight: 700; color: #e67e22; }
+    .stat-card .number.green { color: #27ae60; }
+    .stat-card .number.orange { color: #f39c12; }
+    .stat-card .label { font-size: 13px; color: #7f8c8d; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; padding: 10px 12px; background: #f8f9fa; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #e9ecef; white-space: nowrap; }
+    td { padding: 10px 12px; border-bottom: 1px solid #f0f2f5; }
+    tr:last-child td { border-bottom: none; }
+    .status { padding: 2px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .status.paid, .status.completed, .status.success { background: #d5f5e3; color: #1a7a42; }
+    .status.pending { background: #fef9e7; color: #b7950b; }
+    .status.failed, .status.cancelled { background: #fadbd8; color: #922b21; }
+    .btn { padding: 10px 24px; border: none; border-radius: 30px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+    .btn-primary { background: #e67e22; color: white; }
+    .btn-primary:hover { background: #d35400; }
+    .btn-secondary { background: #2c3e50; color: white; }
+    .btn-secondary:hover { background: #1a252f; }
+    .btn-small { padding: 6px 14px; font-size: 12px; }
+    .filter-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .filter-bar input, .filter-bar select { padding: 8px 14px; border: 2px solid #e0e4e8; border-radius: 10px; font-size: 14px; background: #fafbfc; flex: 1; min-width: 140px; }
+    .filter-bar input:focus, .filter-bar select:focus { border-color: #e67e22; outline: none; }
+    .code-badge { font-family: monospace; background: #f0f2f5; padding: 2px 8px; border-radius: 6px; font-size: 12px; }
+    @media (max-width: 768px) { .sidebar { width: 200px; padding: 16px 12px; } .main { margin-left: 200px; padding: 16px; } .stats-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px) { .sidebar { width: 100%; position: relative; height: auto; flex-direction: row; flex-wrap: wrap; padding: 12px 16px; gap: 8px; } .sidebar .logo { font-size: 18px; } .sidebar .user-info { display: none; } .sidebar .menu { display: flex; flex-wrap: wrap; gap: 4px; } .sidebar .menu li { padding: 6px 12px; font-size: 12px; } .main { margin-left: 0; padding: 16px; } .stats-grid { grid-template-columns: 1fr 1fr; } .filter-bar { flex-direction: column; } .filter-bar input, .filter-bar select { width: 100%; } }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="logo">🛜 Auto<span>Ticket</span></div>
+    <div class="user-info"><span class="avatar">👤</span><div class="name" id="sidebar-name">__________</div><div class="email" id="sidebar-email">__________</div></div>
+    <ul class="menu">
+      <li onclick="window.location.href='dashboard.html'"><span class="icon">📊</span> Vue d'ensemble</li>
+      <li onclick="window.location.href='affiche-qr.html'"><span class="icon">🖼️</span> Mon affiche QR</li>
+      <li onclick="window.location.href='guide.html'"><span class="icon">📖</span> Guide de démarrage</li>
+      <li onclick="window.location.href='faq.html'"><span class="icon">❓</span> FAQ & aide</li>
+      <li class="active"><span class="icon">📈</span> Ventes</li>
+      <li onclick="window.location.href='dashboard.html'"><span class="icon">📦</span> Forfaits</li>
+      <li onclick="window.location.href='dashboard.html'"><span class="icon">🎫</span> Stock Tickets</li>
+      <li onclick="window.location.href='dashboard.html'"><span class="icon">💰</span> Retraits</li>
+      <li onclick="window.location.href='parametres.html'"><span class="icon">⚙️</span> Paramètres</li>
+      <li class="logout" onclick="logout()"><span class="icon">🚪</span> Déconnexion</li>
+    </ul>
+  </div>
+
+  <div class="main">
+    <div class="main-header">
+      <h1>📈 Ventes</h1>
+      <button class="btn btn-secondary" onclick="exportCSV()">📥 Exporter CSV</button>
+    </div>
+
+    <div class="card">
+      <h2>📊 Résumé des ventes</h2>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="number" id="stat-total">0</div><div class="label">Total ventes payées</div></div>
+        <div class="stat-card"><div class="number green" id="stat-revenue">0 FCFA</div><div class="label">Revenus totaux (payé)</div></div>
+        <div class="stat-card"><div class="number" id="stat-today">0</div><div class="label">Aujourd'hui (payé)</div></div>
+        <div class="stat-card"><div class="number orange" id="stat-pending">0</div><div class="label">En attente</div></div>
+      </div>
+      <div class="form-group" style="margin-top:8px;"><label style="display:block;font-weight:600;font-size:13px;margin-bottom:4px;">Zone</label><select id="zone-select" onchange="changeZone()" style="width:100%;padding:10px 14px;border:2px solid #e0e4e8;border-radius:12px;font-size:14px;background:#fafbfc;"><option value="">Toutes les zones</option></select></div>
+    </div>
+
+    <div class="card">
+      <h2>🔍 Filtrer les ventes</h2>
+      <div class="filter-bar">
+        <input type="text" id="filter-search" placeholder="🔍 Numéro, forfait, code..." oninput="renderSales()">
+        <input type="date" id="filter-date" onchange="renderSales()">
+        <select id="filter-status" onchange="renderSales()">
+          <option value="">Tous les statuts</option>
+          <option value="paid">Payé</option>
+          <option value="pending">En attente</option>
+          <option value="failed">Échoué</option>
+        </select>
+        <button class="btn btn-primary" style="width:auto;padding:8px 20px;" onclick="loadSales()">🔄 Actualiser</button>
+        <button class="btn btn-secondary" style="width:auto;padding:8px 20px;" onclick="resetFilter()">↩️ Réinitialiser</button>
+      </div>
+      <p id="sales-count" style="font-size:13px;color:#7f8c8d;"></p>
+    </div>
+
+    <div class="card">
+      <h2>📋 Historique des ventes</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Client</th><th>Forfait</th><th>Zone</th><th>Montant</th><th>Code ticket</th><th>Méthode</th><th>Statut</th><th>Action</th></tr></thead>
+          <tbody id="sales-list"><tr><td colspan="9" style="text-align:center;color:#7f8c8d;padding:30px 0;">Chargement...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
+  let USER_ID = localStorage.getItem('userId');
+  let TOKEN = localStorage.getItem('token');
+  try {
+    const saved = JSON.parse(localStorage.getItem('user') || 'null');
+    if (!USER_ID && saved) USER_ID = saved.id || saved._id || '';
+    if (!TOKEN && saved && saved.token) TOKEN = saved.token;
+  } catch(e) {}
+  if (!USER_ID || !TOKEN) { window.location.href = 'login.html'; }
+
+  let allSales = [];
+  let zones = [];
+  let zoneFilter = '';
+  let zoneNameMap = {};
+
+  function authHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    const t = localStorage.getItem('token');
+    if (t) h['Authorization'] = 'Bearer ' + t;
+    return h;
+  }
+  function normalizeList(r) {
+    if (Array.isArray(r)) return r;
+    if (r && Array.isArray(r.orders)) return r.orders;
+    if (r && Array.isArray(r.sales)) return r.sales;
+    if (r && Array.isArray(r.data)) return r.data;
+    if (r && Array.isArray(r.zones)) return r.zones;
+    return [];
+  }
+  function formatPrice(a) { return Number(a||0).toLocaleString() + ' FCFA'; }
+  function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function getStatus(o) {
+    const s = String(o.status || o.paymentStatus || 'pending').toLowerCase();
+    if (['paid','completed','success','confirmed'].includes(s)) return 'paid';
+    if (['failed','cancelled','canceled','expired'].includes(s)) return 'failed';
+    return 'pending';
+  }
+  function getStatusLabel(o) {
+    const s = getStatus(o);
+    return s === 'paid' ? 'Payé' : s === 'failed' ? 'Échoué' : 'En attente';
+  }
+  function getOrderZoneId(o) { return String(o.zoneId || (o.zone && o.zone._id) || o.zone || ''); }
+  function getOrderZoneName(o) {
+    const zid = getOrderZoneId(o);
+    if (o.zone && o.zone.nom) return o.zone.nom;
+    if (o.zone && o.zone.name) return o.zone.name;
+    if (o.zoneName) return o.zoneName;
+    if (zoneNameMap[zid]) return zoneNameMap[zid];
+    return zid ? ('Zone ' + zid.slice(-4)) : '—';
+  }
+  function getOrderForfait(o) {
+    if (o.plan && o.plan.name) return o.plan.name;
+    if (o.forfait && o.forfait.name) return o.forfait.name;
+    if (o.forfaitName) return o.forfaitName;
+    if (o.planName) return o.planName;
+    if (o.package) return o.package;
+    return '—';
+  }
+  function getOrderPhone(o) { return o.phone || o.customerPhone || o.clientPhone || o.buyerPhone || '—'; }
+  function getOrderCode(o) {
+    const t = o.ticket || o.ticketCode || o.code || (o.ticketAssigned && o.ticketAssigned.code);
+    if (typeof t === 'object' && t) return t.code || t.username || '—';
+    return t || '—';
+  }
+  function getOrderAmount(o) { return o.amount || o.price || o.total || o.montant || 0; }
+  function getOrderDate(o) { return o.createdAt || o.date || o.updatedAt || ''; }
+  function getFiltered() {
+    const q = document.getElementById('filter-search').value.trim().toLowerCase();
+    const date = document.getElementById('filter-date').value;
+    const status = document.getElementById('filter-status').value;
+    return allSales.filter(o => {
+      if (zoneFilter && getOrderZoneId(o) !== zoneFilter) return false;
+      if (status && getStatus(o) !== status) return false;
+      if (date) {
+        const d = getOrderDate(o);
+        if (!d || !String(d).startsWith(date)) return false;
+      }
+      if (q) {
+        const hay = [getOrderPhone(o), getOrderForfait(o), getOrderCode(o), getOrderZoneName(o), String(getOrderAmount(o))].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+  function renderSales() {
+    const list = getFiltered();
+    const tbody = document.getElementById('sales-list');
+    document.getElementById('sales-count').textContent = list.length + ' vente(s) affichée(s) / ' + allSales.length + ' au total';
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#7f8c8d;padding:30px 0;">Aucune vente pour ces filtres</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(o => {
+      const s = getStatus(o);
+      const d = getOrderDate(o) ? new Date(getOrderDate(o)).toLocaleString('fr-FR') : '—';
+      const code = getOrderCode(o);
+      return `<tr><td style="white-space:nowrap;">${escapeHtml(d)}</td><td>${escapeHtml(getOrderPhone(o))}</td><td>${escapeHtml(getOrderForfait(o))}</td><td>${escapeHtml(getOrderZoneName(o))}</td><td style="font-weight:700;">${formatPrice(getOrderAmount(o))}</td><td>${code !== '—' ? `<span class="code-badge">${escapeHtml(code)}</span>` : '—'}</td><td>${escapeHtml(o.method || o.paymentMethod || '—')}</td><td><span class="status ${s}">${getStatusLabel(o)}</span></td><td><button class="btn btn-secondary btn-small" onclick="copyCode('${escapeHtml(code)}')">📋 Copier code</button></td></tr>`;
+    }).join('');
+  }
+  function copyCode(code) {
+    if (!code || code === '—') { alert('Aucun code pour cette vente.'); return; }
+    navigator.clipboard.writeText(code).then(()=>alert('✅ Code copié : ' + code));
+  }
+  function updateStats() {
+    const paid = allSales.filter(o => getStatus(o) === 'paid');
+    const todayStr = new Date().toISOString().split('T')[0];
+    const today = paid.filter(o => String(getOrderDate(o) || '').startsWith(todayStr));
+    const pending = allSales.filter(o => getStatus(o) === 'pending');
+    const revenue = paid.reduce((sum, o) => sum + Number(getOrderAmount(o) || 0), 0);
+    document.getElementById('stat-total').textContent = paid.length;
+    document.getElementById('stat-revenue').textContent = formatPrice(revenue);
+    document.getElementById('stat-today').textContent = today.length;
+    document.getElementById('stat-pending').textContent = pending.length;
+  }
+  async function loadZones() {
+    try {
+      let result;
+      try { const r = await fetch(API_URL + '/mikrotik/zones/' + USER_ID, { headers: authHeaders() }); result = await r.json(); } catch(e) {}
+      zones = normalizeList(result);
+      if (zones.length === 0) {
+        try { const r2 = await fetch(API_URL + '/zones/' + USER_ID, { headers: authHeaders() }); zones = normalizeList(await r2.json()); } catch(e) {}
+      }
+      zoneNameMap = {};
+      zones.forEach(z => { zoneNameMap[String(z._id)] = z.nom || z.name || 'Zone'; });
+      const sel = document.getElementById('zone-select');
+      sel.innerHTML = '<option value="">Toutes les zones</option>' + zones.map(z => `<option value="${z._id}">${escapeHtml(z.nom || z.name || 'Zone')}</option>`).join('');
+    } catch(e) { console.error(e); }
+  }
+  async function loadSales() {
+    const tbody = document.getElementById('sales-list');
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#7f8c8d;padding:30px 0;">Chargement...</td></tr>';
+    const endpoints = [
+      '/orders/seller/' + USER_ID,
+      '/orders/' + USER_ID,
+      '/mikrotik/orders/' + USER_ID,
+      '/sales/' + USER_ID,
+      '/orders?seller=' + USER_ID,
+      '/orders?userId=' + USER_ID
+    ];
+    let loaded = [];
+    for (const ep of endpoints) {
+      try {
+        const r = await fetch(API_URL + ep, { headers: authHeaders() });
+        if (!r.ok) continue;
+        const data = await r.json();
+        const list = normalizeList(data);
+        if (list.length > 0 || (data && (data.orders || data.sales || data.data))) { loaded = list; break; }
+        if (Array.isArray(data) && data.length === 0) { loaded = []; break; }
+      } catch(e) {}
+    }
+    allSales = loaded;
+    // Si le backend renvoie les commandes de toutes les zones, on garde seulement les miennes
+    allSales = allSales.filter(o => {
+      const seller = o.sellerId || o.userId || o.vendorId || (o.seller && o.seller._id);
+      if (!seller) return true;
+      return String(seller) === String(USER_ID);
+    });
+    updateStats();
+    renderSales();
+  }
+  function changeZone() {
+    zoneFilter = document.getElementById('zone-select').value;
+    renderSales();
+  }
+  function resetFilter() {
+    document.getElementById('filter-date').value = '';
+    document.getElementById('filter-status').value = '';
+    document.getElementById('filter-search').value = '';
+    document.getElementById('zone-select').value = '';
+    zoneFilter = '';
+    renderSales();
+  }
+  function filterSales() { renderSales(); }
+  function exportCSV() {
+    const list = getFiltered();
+    if (list.length === 0) { alert('Aucune vente à exporter.'); return; }
+    let csv = 'Date;Client;Forfait;Zone;Montant;Code;Methode;Statut\n';
+    list.forEach(o => {
+      csv += [getOrderDate(o), getOrderPhone(o), getOrderForfait(o), getOrderZoneName(o), getOrderAmount(o), getOrderCode(o), (o.method || ''), getStatusLabel(o)].map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(';') + '\n';
+    });
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'autoticket-ventes.csv'; a.click();
+    URL.revokeObjectURL(url);
+  }
+  function logout() {
+    localStorage.removeItem('userId'); localStorage.removeItem('userName'); localStorage.removeItem('userEmail');
+    localStorage.removeItem('user'); localStorage.removeItem('token'); localStorage.removeItem('activeZoneId');
+    window.location.href = 'login.html';
+  }
+  function init() {
+    document.getElementById('sidebar-name').textContent = localStorage.getItem('userName') || '__________';
+    document.getElementById('sidebar-email').textContent = localStorage.getItem('userEmail') || '__________';
+    loadZones().then(()=>loadSales());
+  }
+  init();
+</script>
+
+</body>
+</html>
