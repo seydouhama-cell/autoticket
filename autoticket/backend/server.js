@@ -1,6 +1,7 @@
 // =============================================
 // AUTOTICKET - SERVEUR CORRIGÉ AVEC PMAFRIK
 // Niger 🇳🇪 - VERSION FINALE CORRIGÉE
+// ✅ 0% COMMISSION - 15 JOURS D'ESSAI
 // =============================================
 const express = require('express');
 const mongoose = require('mongoose');
@@ -191,7 +192,7 @@ app.post('/api/auth/register', async (req, res) => {
       userId: user._id,
       status: 'trial',
       subscriptionStartDate: new Date(),
-      subscriptionEndDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      subscriptionEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
       plan: 'trial',
       amountPaid: 0
     });
@@ -425,7 +426,7 @@ app.get('/api/commissions/:userId', auth, requireAuth, async (req, res) => {
   try {
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
     const withdrawals = await Withdrawal.find({ userId: req.params.userId, status: 'completed' });
-    res.json({ totalCommission: withdrawals.reduce((s,w)=>s+(w.commissionAmount||0),0), totalWithdrawn: withdrawals.reduce((s,w)=>s+w.amount,0), count: withdrawals.length, withdrawals: withdrawals.slice(0,20) });
+    res.json({ totalCommission: 0, totalWithdrawn: withdrawals.reduce((s,w)=>s+w.amount,0), count: withdrawals.length, withdrawals: withdrawals.slice(0,20) });
   } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
@@ -437,14 +438,15 @@ app.post('/api/withdrawals', auth, requireAuth, async (req, res) => {
     if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
     if (!amount || amount < 1000) return res.status(400).json({ message: 'Minimum 1000 FCFA' });
     if (amount > user.balance) return res.status(400).json({ message: 'Solde insuffisant' });
-    const feeAmount = Math.round(amount*4/100);
-    const commissionAmount = Math.round(amount*5/100);
-    const netAmount = amount - feeAmount - commissionAmount;
+    // ✅ 0% COMMISSION - COMME LA CONCURRENCE
+    const feeAmount = 0;
+    const commissionAmount = 0;
+    const netAmount = amount;
     user.balance -= amount;
     await user.save();
     const withdrawal = new Withdrawal({ userId: ownerId, amount, feeAmount, commissionAmount, netAmount, phone, method, status: 'pending', transactionId: `WTD-${Date.now()}-${Math.floor(Math.random()*10000)}` });
     await withdrawal.save();
-    res.json({ success: true, amount, fees: feeAmount, commission: commissionAmount, netAmount, newBalance: user.balance, transactionId: withdrawal.transactionId, message: 'Demande de retrait en attente de validation' });
+    res.json({ success: true, amount, fees: 0, commission: 0, netAmount, newBalance: user.balance, transactionId: withdrawal.transactionId, message: 'Demande de retrait en attente de validation - Aucune commission' });
   } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
 
@@ -604,7 +606,7 @@ app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
         userId: req.params.userId,
         status: 'trial',
         subscriptionStartDate: new Date(),
-        subscriptionEndDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        subscriptionEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
         plan: 'trial',
         amountPaid: 0
       });
@@ -632,9 +634,9 @@ app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
 app.get('/api/admin/commissions/stats', requireAdmin, async (req, res) => {
   try {
     const withdrawals = await Withdrawal.find({ status:'completed' });
-    const totalCommission = withdrawals.reduce((s,w)=>s+(w.commissionAmount||0),0);
+    const totalCommission = 0;
     const totalWithdrawn = withdrawals.reduce((s,w)=>s+w.amount,0);
-    const totalFees = withdrawals.reduce((s,w)=>s+(w.feeAmount||0),0);
+    const totalFees = 0;
     res.json({ totalCommission, totalWithdrawn, totalFees, totalRetraits: withdrawals.length, withdrawals: withdrawals.slice(0,50) });
   } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
 });
@@ -650,8 +652,8 @@ app.post('/api/admin/withdraw-commission', requireAdmin, async (req, res) => {
   try {
     const { amount, phone, method } = req.body;
     const withdrawals = await Withdrawal.find({ status:'completed' });
-    const totalCommission = withdrawals.reduce((s,w)=>s+(w.commissionAmount||0),0);
-    if (amount > totalCommission) return res.status(400).json({ success:false, message:`Solde insuffisant. Disponible : ${totalCommission} FCFA` });
+    const totalCommission = 0;
+    if (amount > totalCommission) return res.status(400).json({ success:false, message:`Solde insuffisant. Disponible : ${totalCommission} FCFA - Commission à 0%` });
     if (amount < 1000) return res.status(400).json({ success:false, message:'Minimum 1000 FCFA' });
     if (!phone || phone.length < 8) return res.status(400).json({ success:false, message:'Numéro valide requis' });
     const adminWithdrawal = new Withdrawal({ userId:null, amount, feeAmount:0, commissionAmount: -amount, netAmount: amount, phone, method: method||'airtelmoney', status:'completed', transactionId:`ADMIN-${Date.now()}-${Math.floor(Math.random()*10000)}`, completedAt: new Date() });
