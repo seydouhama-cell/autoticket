@@ -78,7 +78,7 @@
 # ============================================================
 # AUTOTICKET - CONFIGURATION WALLED GARDEN
 # Autorise AutoTicket + PMAfrik avant authentification HotSpot
-# Site : autoticket-pi.vercel.app
+# Site : autoticket-maradi.vercel.app
 # Backend : autoticket-backend-ktsj.onrender.com
 # Paiement : PMAfrik (PrimAfrik)
 # ============================================================
@@ -89,7 +89,7 @@
 
 # 2. AUTOTICKET - SITE CLIENT (Vercel)
 /ip hotspot walled-garden
-add dst-host="autoticket-pi.vercel.app" action=allow comment="AutoTicket Site"
+add dst-host="autoticket-maradi.vercel.app" action=allow comment="AutoTicket Site"
 add dst-host="*.vercel.app" action=allow comment="AutoTicket Vercel"
 
 # 3. AUTOTICKET - BACKEND (Render)
@@ -124,7 +124,7 @@ add dst-host="api.qrserver.com" action=allow comment="QR Server"
           <strong>Vérifiez que tout fonctionne</strong>
         </div>
         <p style="color:#2c3e50;font-size:14px;">Dans WinBox, allez dans <strong>IP → Hotspot → Walled Garden</strong> et vérifiez que les règles AutoTicket et PMAfrik sont présentes.</p>
-        <div class="success" style="margin-top:12px;"><strong>✅ Test :</strong> Connecte un téléphone au WiFi sans ticket, ouvre <code>https://autoticket-pi.vercel.app/achat.html</code> - la page doit s'afficher sans demander de ticket. Si elle ne s'affiche pas, le Walled Garden n'est pas bon.</div>
+        <div class="success" style="margin-top:12px;"><strong>✅ Test :</strong> Connecte un téléphone au WiFi sans ticket, ouvre <code>https://autoticket-maradi.vercel.app/achat.html</code> - la page doit s'afficher sans demander de ticket. Si elle ne s'affiche pas, le Walled Garden n'est pas bon.</div>
       </div>
 
       <div class="step">
@@ -134,7 +134,7 @@ add dst-host="api.qrserver.com" action=allow comment="QR Server"
         </div>
         <p style="color:#2c3e50;font-size:14px;">Colle ce code dans ton <code>login.html</code> MikroTik, sous le formulaire de connexion. Il ouvre ta page d'achat.</p>
         <div class="code-box" id="button-code">&lt;!-- Colle ce bouton dans login.html MikroTik --&gt;
-&lt;a href="https://autoticket-pi.vercel.app/achat.html?zone=TA_ZONE_ID" target="_blank" style="display:block;text-align:center;background:#e67e22;color:white;padding:14px;border-radius:10px;font-weight:700;text-decoration:none;margin-top:12px;"&gt;🛜 Acheter un ticket WiFi&lt;/a&gt;</div>
+&lt;a href="https://autoticket-maradi.vercel.app/achat.html?zone=TA_ZONE_ID" target="_blank" style="display:block;text-align:center;background:#e67e22;color:white;padding:14px;border-radius:10px;font-weight:700;text-decoration:none;margin-top:12px;"&gt;🛜 Acheter un ticket WiFi&lt;/a&gt;</div>
         <button class="btn-copy" onclick="copyButtonCode()">📋 Copier le bouton</button>
       </div>
 
@@ -190,7 +190,7 @@ add dst-host="api.qrserver.com" action=allow comment="QR Server"
       const sel = document.getElementById('zone-select');
       if (sel && sel.value) activeZoneId = sel.value;
       const zoneId = activeZoneId || 'TA_ZONE_ID';
-      const code = `<!-- Colle ce bouton dans login.html MikroTik -->\n<a href="https://autoticket-pi.vercel.app/achat.html?zone=${zoneId}" target="_blank" style="display:block;text-align:center;background:#e67e22;color:white;padding:14px;border-radius:10px;font-weight:700;text-decoration:none;margin-top:12px;">🛜 Acheter un ticket WiFi</a>`;
+      const code = `<!-- Colle ce bouton dans login.html MikroTik -->\n<a href="https://autoticket-maradi.vercel.app/achat.html?zone=${zoneId}" target="_blank" style="display:block;text-align:center;background:#e67e22;color:white;padding:14px;border-radius:10px;font-weight:700;text-decoration:none;margin-top:12px;">🛜 Acheter un ticket WiFi</a>`;
       document.getElementById('button-code').textContent = code;
     }
     function copyScript() {

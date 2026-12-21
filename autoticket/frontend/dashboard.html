@@ -182,7 +182,7 @@
       <p style="color:#7f8c8d;font-size:14px;margin-bottom:16px;">Autorisez l'accès gratuit à AutoTicket pour permettre à vos clients d'acheter des forfaits même sans connexion active.</p>
       <div style="background:#fef9f0;border-radius:12px;padding:16px;margin-bottom:20px;border:1px solid #f7dc6f;"><h4>🔗 Lien du portail d'achat</h4><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;"><select id="zone-link-select" style="padding:10px 16px;border:2px solid #e0e4e8;border-radius:12px;font-size:14px;background:#fafbfc;min-width:200px;"><option value="">Sélectionner une zone</option></select><button class="btn btn-primary" onclick="generateZoneLink()" style="width:auto;padding:8px 24px;">🔗 Générer le lien</button></div><div id="zone-link-result" style="margin-top:12px;padding:12px;background:white;border-radius:8px;border:1px solid #e9ecef;display:none;"><div style="font-size:13px;color:#7f8c8d;">Lien direct de la zone :</div><div style="font-size:16px;font-weight:600;color:#e67e22;word-break:break-all;" id="zone-link-display"></div><button class="btn btn-sm" onclick="copyZoneLink()" style="width:auto;background:#2c3e50;color:white;">📋 Copier</button></div></div>
       <div class="script-container"><div style="display:flex;justify-content:space-between;"><h4 style="color:#e67e22;">📜 Script MikroTik - Walled Garden</h4><div style="display:flex;gap:8px;"><button class="btn btn-sm" onclick="copyScript()" style="width:auto;background:#27ae60;color:white;">📋 Copier</button><button class="btn btn-sm" onclick="downloadScript()" style="width:auto;background:#3498db;color:white;">⬇️ Télécharger</button></div></div><pre id="mikrotik-script">/ip hotspot walled-garden remove [find comment~"AutoTicket|iPay|autoticket-ne"]
-/ip hotspot walled-garden add dst-host="autoticket-pi.vercel.app" action=allow comment="AutoTicket Site"
+/ip hotspot walled-garden add dst-host="autoticket-maradi.vercel.app" action=allow comment="AutoTicket Site"
 /ip hotspot walled-garden add dst-host="autoticket-backend-ktsj.onrender.com" action=allow comment="AutoTicket Backend"
 /ip hotspot walled-garden add dst-host="paiementmobileafrik.com" action=allow comment="PMAfrik Principal"
 /ip hotspot walled-garden add dst-host="*.paiementmobileafrik.com" action=allow comment="PMAfrik Sous-domaines"
@@ -242,7 +242,7 @@
     if (!response.ok) throw new Error(json.message || ('Erreur ' + response.status));
     return json;
   }
-  function getZoneLink(zoneId) { return 'https://autoticket-pi.vercel.app/achat.html?zone=' + zoneId; }
+  function getZoneLink(zoneId) { return 'https://autoticket-maradi.vercel.app/achat.html?zone=' + zoneId; }
   function updateQR() {
     const img = document.getElementById('qr-img');
     const txt = document.getElementById('qr-link-text');
