@@ -37,15 +37,13 @@
 <body>
 <div class="container">
   <div class="header">
-    <div><h1>📊 Admin <span>AutoTicket</span></h1><p style="color:#aaa;font-size:14px;">Patron - Tu vois tout</p></div>
+    <div><h1>📊 Admin <span>AutoTicket</span></h1><p style="color:#aaa;font-size:14px;">Patron - Tu vois tout - NE PAS PARTAGER CE LIEN</p></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
       <span class="badge" id="live-badge">🟢 En direct</span>
-      <a href="dashboard.html" class="btn btn-dark" style="text-decoration:none;">⬅ Retour</a>
       <button class="btn btn-red" onclick="logoutAdmin()">🚪 Quitter</button>
     </div>
   </div>
 
-  <!-- STATS -->
   <div class="stats-grid">
     <div class="stat-card"><div class="number gold" id="s-ventes-jour">0 F</div><div class="label">💰 Ventes aujourd'hui</div></div>
     <div class="stat-card"><div class="number blue" id="s-ventes-total">0 F</div><div class="label">📈 Ventes totales</div></div>
@@ -57,29 +55,24 @@
     <div class="stat-card"><div class="number gold" id="s-retraits">0 F</div><div class="label">💸 Total retiré</div></div>
   </div>
 
-  <!-- GRAPHIQUE -->
   <div class="box"><h2>📈 Évolution des ventes - 14 derniers jours</h2><canvas id="salesChart" height="90"></canvas></div>
 
-  <!-- RECHERCHE VENDEUR -->
   <div class="box">
     <h2 class="blue-b">👥 Tous les vendeurs + Localisation</h2>
     <input class="search" id="search-vendeur" placeholder="🔍 Chercher un vendeur : nom, ville, téléphone, zone..." oninput="filterVendeurs()">
     <div id="vendeurs-table"><p style="text-align:center;color:#888;padding:20px;">Chargement...</p></div>
   </div>
 
-  <!-- VENTES RECENTES -->
   <div class="box">
     <h2>🧾 Dernières ventes - En direct</h2>
     <div id="ventes-table"><p style="text-align:center;color:#888;padding:20px;">Chargement...</p></div>
   </div>
 
-  <!-- ERREURS -->
   <div class="box">
     <h2 class="red-b">❌ Erreurs / Paiements échoués - À surveiller</h2>
     <div id="erreurs-table"><p style="text-align:center;color:#888;padding:20px;">Chargement...</p></div>
   </div>
 
-  <!-- RETRAIT COMMISSIONS -->
   <div class="box">
     <h2 class="green-b">💰 Retirer mes commissions</h2>
     <p style="color:#888;font-size:14px;margin-bottom:12px;">Minimum 1 000 FCFA - Solde : <b id="solde-dispo">0 F</b></p>
@@ -92,7 +85,6 @@
     <p style="font-size:13px;color:#888;margin-top:8px;">⚠️ Retrait enregistré, puis tu envoies l'argent manuellement via Mobile Money.</p>
   </div>
 
-  <!-- HISTORIQUE RETRAITS -->
   <div class="box"><h2>📋 Historique des retraits</h2><div id="retraits-table"></div></div>
 </div>
 
@@ -121,9 +113,6 @@ async function loadAll(){
     document.getElementById('s-commission').textContent = fmt(totalComm);
     document.getElementById('s-retraits').textContent = fmt(d.totalWithdrawn||0);
     document.getElementById('solde-dispo').textContent = fmt(totalComm);
-    document.getElementById('s-vendeurs').textContent = d.totalRetraits||0;
-
-    // Graphique commissions
     const daily={};
     w.forEach(x=>{ const day=new Date(x.createdAt).toISOString().split('T')[0]; daily[day]=(daily[day]||0)+(x.commissionAmount||0); });
     const dates=Object.keys(daily).sort().slice(-14);
@@ -131,8 +120,6 @@ async function loadAll(){
     const ctx=document.getElementById('salesChart').getContext('2d');
     if(salesChart) salesChart.destroy();
     salesChart=new Chart(ctx,{type:'bar',data:{labels:dates.map(x=>x.slice(5)),datasets:[{label:'Commissions (FCFA)',data:vals,backgroundColor:'rgba(230,126,34,.7)',borderColor:'#e67e22',borderWidth:2,borderRadius:4}]},options:{responsive:true,scales:{y:{beginAtZero:true}}}});
-
-    // Tableau retraits
     let html = w.length? `<table><tr><th>Date</th><th>Vendeur</th><th>Montant</th><th>Commission</th><th>Méthode</th><th>Statut</th></tr>` : '<p style="text-align:center;color:#888;padding:16px;">Aucun retrait</p>';
     w.slice(0,20).forEach(x=>{
       const name=(x.userId&&x.userId.name)?x.userId.name:'Admin';
@@ -140,12 +127,9 @@ async function loadAll(){
     });
     if(w.length) html+='</table>';
     document.getElementById('retraits-table').innerHTML=html;
-
-    // Essaie de charger vendeurs + ventes si ton backend les a
     loadVendeurs(); loadVentes(); loadErreurs();
   }catch(e){ console.error(e); }
 }
-
 async function loadVendeurs(){
   try{
     const r = await fetch(`${API_URL}/admin/users`, {headers:H()});
@@ -154,7 +138,7 @@ async function loadVendeurs(){
     allVendeurs = Array.isArray(users)?users:(users.users||[]);
     renderVendeurs();
   }catch(e){
-    document.getElementById('vendeurs-table').innerHTML='<p style="text-align:center;color:#888;padding:16px;">⚠️ Endpoint /admin/users pas encore dans le backend.<br>Dis au backend de l\'ajouter pour voir les vendeurs + GPS ici.</p>';
+    document.getElementById('vendeurs-table').innerHTML='<p style="text-align:center;color:#888;padding:16px;">⚠️ Endpoint /admin/users pas encore dans le backend.</p>';
   }
 }
 function renderVendeurs(){
@@ -174,7 +158,6 @@ function renderVendeurs(){
   document.getElementById('s-vendeurs').textContent=allVendeurs.length;
 }
 function filterVendeurs(){ renderVendeurs(); }
-
 async function loadVentes(){
   try{
     const r=await fetch(`${API_URL}/admin/sales`,{headers:H()});
@@ -183,17 +166,17 @@ async function loadVentes(){
     const list=Array.isArray(sales)?sales:(sales.sales||[]);
     let total=0, ok=0, todayTotal=0;
     const today=new Date().toISOString().split('T')[0];
-    list.forEach(s=>{ total+=(s.amount||0); if(s.status==='completed') ok++; if(new Date(s.createdAt).toISOString().split('T')[0]===today) todayTotal+=(s.amount||0); });
+    list.forEach(s=>{ total+=(s.amount||0); if(s.status==='paid'||s.status==='completed') ok++; if(new Date(s.createdAt).toISOString().split('T')[0]===today) todayTotal+=(s.amount||0); });
     document.getElementById('s-ventes-total').textContent=fmt(total);
     document.getElementById('s-ventes-jour').textContent=fmt(todayTotal);
     document.getElementById('s-tickets').textContent=list.length;
     document.getElementById('s-succes').textContent=list.length?Math.round(ok/list.length*100)+'%':'0%';
     let h=`<table><tr><th>Date</th><th>Vendeur / Zone</th><th>Forfait</th><th>Montant</th><th>Méthode</th><th>Statut</th></tr>`;
-    list.slice(0,30).forEach(s=>{ h+=`<tr><td>${new Date(s.createdAt).toLocaleString('fr-FR')}</td><td>${esc(s.sellerName||s.zone||'-')}</td><td>${esc(s.plan||s.forfait||'-')}</td><td><b>${fmt(s.amount)}</b></td><td>${esc(s.method||s.provider||'-')}</td><td><span class="status ${s.status==='completed'?'completed':s.status==='failed'?'failed':'pending'}">${esc(s.status||'pending')}</span></td></tr>`; });
+    list.slice(0,30).forEach(s=>{ const st = (s.status==='paid'||s.status==='completed')?'completed':s.status==='failed'?'failed':'pending'; h+=`<tr><td>${new Date(s.createdAt).toLocaleString('fr-FR')}</td><td>${esc(s.sellerName||s.zone||'-')}</td><td>${esc(s.plan||s.forfait||'-')}</td><td><b>${fmt(s.amount)}</b></td><td>${esc(s.method||s.provider||'-')}</td><td><span class="status ${st}">${esc(s.status||'pending')}</span></td></tr>`; });
     h+='</table>';
     document.getElementById('ventes-table').innerHTML=h;
   }catch(e){
-    document.getElementById('ventes-table').innerHTML='<p style="text-align:center;color:#888;padding:16px;">⚠️ Endpoint /admin/sales pas encore dans le backend.<br>Les ventes totales s\'afficheront ici dès que le backend l\'ajoute.</p>';
+    document.getElementById('ventes-table').innerHTML='<p style="text-align:center;color:#888;padding:16px;">⚠️ Endpoint /admin/sales pas encore dans le backend.</p>';
   }
 }
 async function loadErreurs(){
@@ -209,11 +192,10 @@ async function loadErreurs(){
     h+='</table>';
     document.getElementById('erreurs-table').innerHTML=h;
   }catch(e){
-    document.getElementById('erreurs-table').innerHTML='<p style="text-align:center;color:#888;padding:16px;">⚠️ Endpoint /admin/errors pas encore dans le backend.<br>Pour l\'instant, regarde les erreurs dans les logs Render.</p>';
+    document.getElementById('erreurs-table').innerHTML='<p style="text-align:center;color:#888;padding:16px;">⚠️ Endpoint /admin/errors pas encore dans le backend.</p>';
     document.getElementById('s-erreurs').textContent='-';
   }
 }
-
 document.getElementById('w-btn').addEventListener('click', async function(){
   const amount=parseInt(document.getElementById('w-amount').value);
   const phone=document.getElementById('w-phone').value.trim();
@@ -230,7 +212,6 @@ document.getElementById('w-btn').addEventListener('click', async function(){
   }catch(e){ alert('❌ Erreur connexion'); }
   finally{ this.disabled=false; this.textContent='📤 Enregistrer le retrait'; }
 });
-
 loadAll();
 setInterval(loadAll, 60000);
 </script>

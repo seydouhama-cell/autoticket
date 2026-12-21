@@ -48,7 +48,7 @@
     .balance-card .btn { margin-top: 12px; background: #27ae60; color: white; border: none; padding: 8px 20px; border-radius: 30px; font-weight: 600; cursor: pointer; }
     .balance-card.commission { grid-column: span 2; background: #fef9f0; border: 2px solid #f7dc6f; }
     .table-wrap { background: white; border-radius: 16px; padding: 20px; border: 1px solid #e9ecef; margin-bottom: 24px; overflow-x: auto; }
-    .table-wrap h3 { font-size: 16px; color: #0d1b2a; margin-bottom: 12px; border-left: 4px solid #e67e22; padding-left: 12px; }
+    .table-wrap h3 { font-size: 16px; color: #0d1a2e; margin-bottom: 12px; border-left: 4px solid #e67e22; padding-left: 12px; }
     .table-wrap h4 { font-size: 14px; color: #0d1b2a; margin: 16px 0 8px 0; }
     .table-wrap table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .table-wrap th { text-align: left; padding: 10px 12px; background: #f8f9fa; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #e9ecef; }
@@ -113,7 +113,6 @@
       <li onclick="showTab('retrait')"><span class="icon">💰</span> Retraits</li>
       <li onclick="window.location.href='parametres.html'"><span class="icon">⚙️</span> Paramètres</li>
       <li onclick="window.location.href='mikrotik.html'"><span class="icon">🛜</span> Configuration MikroTik</li>
-      <li onclick="window.location.href='admin.html'"><span class="icon">👑</span> Admin</li>
       <li onclick="window.location.href='abonnement.html'"><span class="icon">📋</span> Abonnement</li>
       <li class="logout" onclick="logout()"><span class="icon">🚪</span> Déconnexion</li>
     </ul>
@@ -213,8 +212,6 @@
 
 <script>
   const API_URL = 'https://autoticket-backend-ktsj.onrender.com/api';
-
-  // ✅ CORRIGÉ : login.html enregistre { token, user } -> on lit ça en premier
   let TOKEN = localStorage.getItem('token') || '';
   let USER = null;
   try { USER = JSON.parse(localStorage.getItem('user') || 'null'); } catch(e) { USER = null; }
@@ -223,11 +220,9 @@
   if (USER && USER.email) localStorage.setItem('userEmail', USER.email);
   if (USER_ID) localStorage.setItem('userId', USER_ID);
   if (!USER_ID || !TOKEN) { window.location.href = 'login.html'; }
-
   let activeZoneId = localStorage.getItem('activeZoneId') || '';
   let CACHED_ZONES = [];
   let CACHED_PRODUCTS = [];
-
   function formatPrice(amount) { return Number(amount || 0).toLocaleString() + ' FCFA'; }
   function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function authHeaders() {
@@ -263,7 +258,6 @@
     return [];
   }
   function zoneDisplayName(z) { return (z.nom || z.name || 'Zone') + ' - ' + (z.location || z.address || z.city || z.ville || 'Niger'); }
-
   function fillZoneSelects(zones) {
     const select = document.getElementById('zone-select');
     select.innerHTML = '<option value="">Sélectionner une zone</option>';
@@ -275,8 +269,6 @@
     const linkSelect = document.getElementById('zone-link-select');
     if (linkSelect) { linkSelect.innerHTML = '<option value="">Sélectionner une zone</option>'; zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); linkSelect.appendChild(opt); }); }
   }
-
-  // ✅ CORRIGÉ : 1 seule route GET /zones (avec token), pas /mikrotik/zones/:userId ni /zones/:userId
   async function loadZones() {
     try {
       const result = await apiCall('/zones', 'GET');
@@ -299,7 +291,6 @@
       return zones;
     } catch (error) { console.error('Erreur chargement zones:', error); document.getElementById('active-zone-name').textContent = '⚠️ Erreur'; return []; }
   }
-
   function changeZone() {
     const select = document.getElementById('zone-select');
     activeZoneId = select.value;
@@ -313,8 +304,6 @@
   function refreshZone() { loadZones().then(() => { loadTickets(); loadStats(); loadProducts(); }); }
   function openAddZone() { document.getElementById('add-zone-modal').classList.add('open'); }
   function closeAddZone() { document.getElementById('add-zone-modal').classList.remove('open'); }
-
-  // ✅ CORRIGÉ : POST /zones directement, avec les noms que server.js attend
   async function submitAddZone() {
     const nom = document.getElementById('new-zone-nom').value.trim();
     const ip = document.getElementById('new-zone-ip').value.trim();
@@ -334,8 +323,6 @@
       } else alert("❌ Erreur: " + (result.message || 'Erreur'));
     } catch(e) { alert("Erreur: " + e.message); }
   }
-
-  // ✅ CORRIGÉ : GET /tickets/:userId (server.js), pas /mikrotik/tickets
   async function loadTickets() {
     try {
       const result = await apiCall('/tickets/' + USER_ID, 'GET');
@@ -348,12 +335,10 @@
       container.appendChild(table);
     } catch (error) { console.error('Erreur tickets:', error); }
   }
-
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('pdf-file-input');
   if (dropzone) dropzone.addEventListener('click', () => fileInput.click());
   if (fileInput) fileInput.addEventListener('change', function() { if (this.files && this.files[0]) { document.querySelector('#dropzone span').textContent = '📄 ' + this.files[0].name; document.getElementById('pdf-preview').style.display = 'block'; document.getElementById('codes-list').textContent = 'Fichier : ' + this.files[0].name + ' — prêt à importer.'; } });
-
   document.getElementById('import-pdf-btn').onclick = async function() {
     const file = fileInput.files[0];
     const zoneId = document.getElementById('ticket-zone-select').value;
@@ -373,7 +358,6 @@
     } catch (error) { alert('Erreur: ' + error.message); }
   };
   document.getElementById('clear-pdf-btn').onclick = function() { fileInput.value = ''; document.querySelector('#dropzone span').textContent = '📂 Cliquez pour sélectionner un fichier PDF'; document.getElementById('pdf-preview').style.display = 'none'; };
-
   async function loadVentes() {
     try {
       const data = await apiCall('/stats/' + USER_ID, 'GET');
@@ -382,7 +366,6 @@
       else { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucune vente pour le moment</p>'; }
     } catch (error) { console.error('Erreur ventes:', error); }
   }
-
   async function loadStats() {
     try {
       const stats = await apiCall('/stats/' + USER_ID, 'GET');
@@ -390,11 +373,9 @@
       document.getElementById('balance-display').textContent = formatPrice(stats.balance || 0);
       document.getElementById('stat-tickets').textContent = stats.availableTickets || 0;
       document.getElementById('stat-revenue').textContent = formatPrice(stats.total?.revenue || 0);
-      // Forfaits : on compte depuis le cache, pas depuis /products/by-zone qui peut renvoyer autre chose
       document.getElementById('stat-products').textContent = CACHED_PRODUCTS.length || 0;
     } catch (error) { console.error('Erreur stats:', error); }
   }
-
   async function loadSubscription() {
     try {
       const sub = await apiCall('/subscription/' + USER_ID, 'GET');
@@ -414,7 +395,6 @@
       }
     } catch (error) { console.error('Erreur abonnement:', error); }
   }
-
   async function loadCommissions() {
     try {
       const data = await apiCall('/commissions/' + USER_ID, 'GET');
@@ -422,8 +402,6 @@
       document.getElementById('withdrawal-count').textContent = data.count || 0;
     } catch (error) { console.error('Erreur commissions:', error); }
   }
-
-  // ✅ CORRIGÉ : 1 seule source GET /products/:userId, dédupliqué
   async function loadProducts() {
     try {
       let products = await apiCall('/products/' + USER_ID, 'GET');
@@ -446,7 +424,6 @@
           container.appendChild(div);
         });
       }
-      // Select forfait pour import PDF
       const prodSel = document.getElementById('ticket-product-select');
       if (prodSel) {
         prodSel.innerHTML = '<option value="">Sélectionner un forfait</option>' + products.map(p => `<option value="${p._id}">${escapeHtml(p.name)} - ${p.price} FCFA</option>`).join('');
@@ -454,7 +431,6 @@
       document.getElementById('stat-products').textContent = products.length;
     } catch (error) { console.error('Erreur forfaits:', error); }
   }
-
   document.getElementById('add-product-btn').onclick = async function() {
     const name = document.getElementById('product-name').value.trim();
     const price = parseInt(document.getElementById('product-price').value);
@@ -468,13 +444,11 @@
       await loadProducts(); await loadStats();
     } catch (error) { alert('Erreur: ' + error.message); }
   };
-
   async function deleteProduct(productId) {
     if (!confirm('Supprimer ce forfait ?')) return;
     try { await apiCall('/products/' + productId, 'DELETE'); await loadProducts(); await loadStats(); }
     catch (error) { alert('Erreur: ' + error.message); }
   }
-
   document.getElementById('withdraw-btn').onclick = async function() {
     const amount = parseInt(document.getElementById('withdraw-amount').value);
     const phone = document.getElementById('withdraw-phone').value.trim();
@@ -488,7 +462,6 @@
       await loadStats(); await loadCommissions();
     } catch (error) { alert('Erreur: ' + error.message); }
   };
-
   function generateZoneLink() {
     const select = document.getElementById('zone-link-select');
     const zoneId = select.value;
@@ -500,7 +473,6 @@
   function copyZoneLink() { const link = document.getElementById('zone-link-display').textContent; navigator.clipboard.writeText(link); alert('✅ Lien copié !'); }
   function copyScript() { const script = document.getElementById('mikrotik-script').textContent; navigator.clipboard.writeText(script); alert('✅ Script copié !'); }
   function downloadScript() { const script = document.getElementById('mikrotik-script').textContent; const blob = new Blob([script], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'autoticket-walled-garden.rsc'; a.click(); URL.revokeObjectURL(url); }
-
   function showTab(tab) {
     document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none');
     const content = document.getElementById('tab-' + tab);
@@ -522,7 +494,6 @@
     if (el) el.classList.add('active');
   }
   function logout() { localStorage.clear(); window.location.href = 'login.html'; }
-
   async function init() {
     if (!USER_ID) return;
     document.getElementById('sidebar-name').textContent = localStorage.getItem('userName') || USER.name || '__________';
