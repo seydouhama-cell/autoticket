@@ -34,7 +34,7 @@ mongoose.connect(MONGODB_URI, {
 const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://autoticket-maradi.vercel.app').replace(/\/$/, '');
 const BACKEND_URL = (process.env.BACKEND_URL || 'https://autoticket-backend-ktsj.onrender.com').replace(/\/$/, '');
 app.use(cors({
-  origin: ['https://autoticket-maradi.vercel.app', FRONTEND_URL, BACKEND_URL, 'http://localhost:5500', 'http://127.0.0.1:5500'],
+  origin: ['https://autoticket-maradi.vercel.app', 'https://autoticket-pi.vercel.app', FRONTEND_URL, BACKEND_URL, 'http://localhost:5500', 'http://127.0.0.1:5500'],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'x-pmaafrik-signature', 'x-signature', 'x-pma-signature'],
   credentials: true
