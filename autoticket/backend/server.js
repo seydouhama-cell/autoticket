@@ -79,7 +79,6 @@ function zoneFilterForUser(userId) {
   return { $or: [{ userId: userId }, { ownerId: userId }, { owner: userId }] };
 }
 
-// ✅ Cache le mot de passe routeur partout
 function cleanZone(z) {
   if (!z) return z;
   const o = z.toObject ? z.toObject() : { ...z };
@@ -218,9 +217,6 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-// =============================================
-// ZONES - CORRIGÉ : public pour achat.html + privé pour dashboard
-// =============================================
 app.get('/api/zones/:id', auth, async (req, res) => {
   try {
     const id = req.params.id;
@@ -438,7 +434,6 @@ app.post('/api/withdrawals', auth, requireAuth, async (req, res) => {
     if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
     if (!amount || amount < 1000) return res.status(400).json({ message: 'Minimum 1000 FCFA' });
     if (amount > user.balance) return res.status(400).json({ message: 'Solde insuffisant' });
-    // ✅ 0% COMMISSION - COMME LA CONCURRENCE
     const feeAmount = 0;
     const commissionAmount = 0;
     const netAmount = amount;
@@ -596,7 +591,6 @@ app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ message:'Erreur', error: e.response?.data || e.message }); }
 });
 
-// ✅ CORRIGÉ ABONNEMENT : trial compte comme actif + crée essai si manquant + répare expired
 app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
   try {
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
@@ -622,7 +616,6 @@ app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
         daysLeft = Math.ceil((sub.subscriptionEndDate - now) / (1000 * 60 * 60 * 24));
       }
     }
-    // ✅ Si c'était marqué expired à tort mais que la date de fin est encore dans le futur, on répare
     if (status === 'expired' && sub.subscriptionEndDate && now < sub.subscriptionEndDate) {
       status = 'trial'; sub.status = 'trial'; await sub.save();
       daysLeft = Math.ceil((sub.subscriptionEndDate - now) / (1000 * 60 * 60 * 24));
@@ -631,11 +624,16 @@ app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
+// =============================================
+// ADMIN
+// =============================================
 app.get('/api/admin/commissions/stats', requireAdmin, async (req, res) => {
   try {
-    const withdrawals = await Withdrawal.find({ status:'completed' });
-    const totalCommission = 0;
-    const totalWithdrawn = withdrawals.reduce((s,w)=>s+w.amount,0);
+    const withdrawals = await Withdrawal.find({ status:'completed' }).sort({ createdAt:-1 }).populate('userId','name email phone');
+    const subOrders = await Order.find({ status: 'paid', 'meta.type': 'subscription' });
+    const adminWithdrawals = await Withdrawal.find({ userId: null, status: 'completed' });
+    const totalCommission = subOrders.reduce((s,o)=>s+o.amount,0) - adminWithdrawals.reduce((s,w)=>s+w.amount,0);
+    const totalWithdrawn = adminWithdrawals.reduce((s,w)=>s+w.amount,0);
     const totalFees = 0;
     res.json({ totalCommission, totalWithdrawn, totalFees, totalRetraits: withdrawals.length, withdrawals: withdrawals.slice(0,50) });
   } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
@@ -651,15 +649,63 @@ app.get('/api/admin/withdrawals/recent', requireAdmin, async (req, res) => {
 app.post('/api/admin/withdraw-commission', requireAdmin, async (req, res) => {
   try {
     const { amount, phone, method } = req.body;
-    const withdrawals = await Withdrawal.find({ status:'completed' });
-    const totalCommission = 0;
-    if (amount > totalCommission) return res.status(400).json({ success:false, message:`Solde insuffisant. Disponible : ${totalCommission} FCFA - Commission à 0%` });
-    if (amount < 1000) return res.status(400).json({ success:false, message:'Minimum 1000 FCFA' });
+    const subOrders = await Order.find({ status: 'paid', 'meta.type': 'subscription' });
+    const adminWithdrawals = await Withdrawal.find({ userId: null, status: 'completed' });
+    const totalCommission = subOrders.reduce((s,o)=>s+o.amount,0) - adminWithdrawals.reduce((s,w)=>s+w.amount,0);
+    if (!amount || amount < 1000) return res.status(400).json({ success:false, message:'Minimum 1000 FCFA' });
+    if (amount > totalCommission) return res.status(400).json({ success:false, message:`Solde insuffisant. Disponible : ${totalCommission} FCFA` });
     if (!phone || phone.length < 8) return res.status(400).json({ success:false, message:'Numéro valide requis' });
     const adminWithdrawal = new Withdrawal({ userId:null, amount, feeAmount:0, commissionAmount: -amount, netAmount: amount, phone, method: method||'airtelmoney', status:'completed', transactionId:`ADMIN-${Date.now()}-${Math.floor(Math.random()*10000)}`, completedAt: new Date() });
     await adminWithdrawal.save();
     res.json({ success:true, message:`Retrait de ${amount} FCFA vers ${phone}`, transactionId: adminWithdrawal.transactionId, remainingCommission: totalCommission - amount });
   } catch (e) { res.status(500).json({ success:false, message:'Erreur serveur', error:e.message }); }
+});
+
+app.get('/api/admin/users', requireAdmin, async (req, res) => {
+  try {
+    const users = await User.find().select('-password').sort({ createdAt: -1 }).lean();
+    res.json(users.map(u => ({
+      ...u,
+      lat: u.gpsLat || null,
+      lng: u.gpsLng || null,
+      zone: u.hotspotName || '-',
+      status: u.isActive === false ? 'inactif' : 'actif'
+    })));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.get('/api/admin/sales', requireAdmin, async (req, res) => {
+  try {
+    const orders = await Order.find().sort({ createdAt: -1 }).limit(200)
+      .populate('userId', 'name email phone')
+      .populate('productId', 'name')
+      .populate('zoneId', 'nom name')
+      .lean();
+    res.json(orders.map(o => ({
+      _id: o._id,
+      createdAt: o.createdAt,
+      amount: o.amount || 0,
+      status: o.status,
+      sellerName: (o.userId && o.userId.name) || '-',
+      zone: (o.zoneId && (o.zoneId.nom || o.zoneId.name)) || '-',
+      plan: (o.meta && o.meta.type === 'subscription') ? 'Abonnement ' + o.meta.plan : ((o.productId && o.productId.name) || 'Ticket'),
+      method: o.customerPhone || '-'
+    })));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.get('/api/admin/errors', requireAdmin, async (req, res) => {
+  try {
+    const orders = await Order.find({ status: 'failed' }).sort({ createdAt: -1 }).limit(50)
+      .populate('userId', 'name email').lean();
+    res.json(orders.map(o => ({
+      _id: o._id,
+      createdAt: o.createdAt,
+      type: 'Paiement échoué',
+      message: `Montant ${o.amount} F - Client ${o.customerPhone || '-'}`,
+      user: (o.userId && o.userId.name) || '-'
+    })));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
 app.listen(PORT, () => {
