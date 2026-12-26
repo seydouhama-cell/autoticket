@@ -1,8 +1,11 @@
 const mongoose = require('mongoose');
 
 const ZoneSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   nom: { type: String, required: true },
+  name: { type: String, default: '' },
   ip: { type: String, required: true },
   port: { type: Number, default: 8728 },
   username: { type: String, required: true },
@@ -25,9 +28,7 @@ const ZoneSchema = new mongoose.Schema({
     maxUsers: { type: Number, default: 100 },
     sessionTimeout: { type: Number, default: 3600 }
   },
-  isPublished: { type: Boolean, default: false },
-  createdAt: { type: Date, default: Date.now },
-  updatedAt: { type: Date, default: Date.now }
-});
+  isPublished: { type: Boolean, default: false }
+}, { timestamps: true });
 
 module.exports = mongoose.model('Zone', ZoneSchema);
