@@ -128,7 +128,10 @@ async function verifierStatutPMA(transactionId) {
 
 function statutEstPaye(data) {
   const s = (data?.status || data?.data?.status || data?.paymentStatus || '').toString().toLowerCase();
-  return ['success', 'paid', 'completed', 'successful', 'succeeded'].includes(s);
+  if (['success', 'paid', 'completed', 'successful', 'succeeded'].includes(s)) return true;
+  // Contournement bug sandbox PMAfrik : page checkout sans bouton de confirmation
+  const simulated = data?.simulated === true || data?.data?.simulated === true;
+  return simulated && process.env.PMA_SANDBOX_AUTO_CONFIRM === 'true';
 }
 function statutEstEchoue(data) {
   const s = (data?.status || data?.data?.status || data?.paymentStatus || '').toString().toLowerCase();
