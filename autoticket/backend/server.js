@@ -511,6 +511,7 @@ app.get('/api/payment/status/:orderId', async (req, res) => {
 
 app.post('/api/payment/webhook-pma', async (req, res) => {
   try {
+        console.log('🔔 WEBHOOK PMA REÇU', JSON.stringify(req.headers), JSON.stringify(req.body));
     const signature = req.headers['x-pmaafrik-signature'] || req.headers['x-signature'] || req.headers['x-pma-signature'];
     const raw = req.rawBody ? req.rawBody.toString() : JSON.stringify(req.body);
     if (!PMA_SECRET) return res.status(500).send('Server misconfigured');
@@ -519,6 +520,7 @@ app.post('/api/payment/webhook-pma', async (req, res) => {
     const sigBuf = Buffer.from(signature);
     const expBuf = Buffer.from(expected);
     if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      console.log('❌ Signature reçue:', signature, 'attendue:', expected);
       return res.status(401).send('Bad signature');
     }
     const { reference, transactionId, paymentId, id, status } = req.body;
