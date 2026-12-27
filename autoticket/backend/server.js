@@ -560,6 +560,14 @@ app.post('/api/payment/webhook-pma', async (req, res) => {
 });
 
 app.post('/api/payment/webhook', (req,res,next)=>{ req.url='/api/payment/webhook-pma'; app.handle(req,res,next); });
+app.get('/api/payment/status/:id', async (req, res) => {
+  try {
+    const r = await axios.get(`${PMA_BASE_URL}/api/v1/payments/${req.params.id}`, {
+      headers: { 'X-API-Key': PMA_PUBLIC_KEY, 'Authorization': `Bearer ${PMA_SECRET}` }
+    });
+    res.json(r.data);
+  } catch (e) { res.status(500).json({ message: e.message, data: e.response?.data }); }
+});
 
 app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
   try {
