@@ -568,6 +568,14 @@ app.get('/api/payment/pma-status/:id', async (req, res) => {
     res.json(r.data);
   } catch (e) { res.status(500).json({ message: e.message, data: e.response?.data }); }
 });
+app.get('/api/payment/pma-list', async (req, res) => {
+  try {
+    const r = await axios.get(`${PMA_BASE_URL}/api/v1/payments`, {
+      headers: { 'X-API-Key': PMA_PUBLIC_KEY, 'Authorization': `Bearer ${PMA_SECRET}` }
+    });
+    res.json(r.data);
+  } catch (e) { res.status(500).json({ message: e.message, data: e.response?.data }); }
+});
 
 app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
   try {
