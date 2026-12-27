@@ -1,7 +1,7 @@
 // =============================================
 // AUTOTICKET - SERVEUR CORRIGÉ AVEC PMAFRIK
-// Niger 🇳🇪 - VERSION FINALE CORRIGÉE
-// ✅ 0% COMMISSION - 15 JOURS D'ESSAI
+// Niger - VERSION FINALE CORRIGÉE
+// 0% COMMISSION - 15 JOURS D'ESSAI
 // =============================================
 const express = require('express');
 const mongoose = require('mongoose');
@@ -20,7 +20,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE-MOI-SUR-RENDER-SECRET-TRES-
 
 const MONGODB_URI = process.env.MONGODB_URI;
 if (!MONGODB_URI) {
-  console.error('❌ MONGODB_URI manquant');
+  console.error('MONGODB_URI manquant');
   process.exit(1);
 }
 mongoose.connect(MONGODB_URI, {
@@ -28,8 +28,8 @@ mongoose.connect(MONGODB_URI, {
   socketTimeoutMS: 45000,
   connectTimeoutMS: 30000
 })
-.then(() => console.log('✅ Connecté à MongoDB Atlas'))
-.catch(err => console.log('❌ Erreur MongoDB:', err.message));
+.then(() => console.log('Connecté à MongoDB Atlas'))
+.catch(err => console.log('Erreur MongoDB:', err.message));
 
 const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://autoticket-maradi.vercel.app').replace(/\/$/, '');
 const BACKEND_URL = (process.env.BACKEND_URL || 'https://autoticket-backend-ktsj.onrender.com').replace(/\/$/, '');
@@ -47,11 +47,13 @@ app.use(express.urlencoded({ extended: true }));
 const mikrotikRoutes = require('./mikrotik/routes');
 app.use('/api/mikrotik', mikrotikRoutes);
 
-const PMA_BASE_URL = (process.env.PMA_BASE_URL || 'https://paiementmobileafrik.com').replace(/\/$/, '');
+// Base PMA : se termine par /api
+// Création : PMA_BASE_URL + /api/v1/pay        => .../api/api/v1/pay
+// Statut   : PMA_BASE_URL + /v1/payments/:id   => .../api/v1/payments/:id
+const PMA_BASE_URL = (process.env.PMA_BASE_URL || 'https://europe-west1-paiementmobileafrik.cloudfunctions.net/api').replace(/\/$/, '');
 const PMA_PUBLIC_KEY = process.env.PMA_PUBLIC_KEY || '';
 const PMA_SECRET = process.env.PMA_SECRET || '';
-if (!FRONTEND_URL || !BACKEND_URL) console.warn('⚠️ FRONTEND_URL ou BACKEND_URL manquant');
-if (!PMA_PUBLIC_KEY || !PMA_SECRET) console.warn('⚠️ Clés PMAfrik manquantes');
+if (!PMA_PUBLIC_KEY || !PMA_SECRET) console.warn('Clés PMAfrik manquantes');
 
 const storage = multer.memoryStorage();
 const upload = multer({
@@ -112,6 +114,27 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function pmaHeaders() {
+  return { 'Content-Type': 'application/json', 'X-API-Key': PMA_PUBLIC_KEY, 'Authorization': `Bearer ${PMA_SECRET}` };
+}
+
+async function verifierStatutPMA(transactionId) {
+  const r = await axios.get(`${PMA_BASE_URL}/v1/payments/${transactionId}`, {
+    headers: pmaHeaders(),
+    timeout: 15000
+  });
+  return r.data;
+}
+
+function statutEstPaye(data) {
+  const s = (data?.status || data?.data?.status || data?.paymentStatus || '').toString().toLowerCase();
+  return ['success', 'paid', 'completed', 'successful', 'succeeded'].includes(s);
+}
+function statutEstEchoue(data) {
+  const s = (data?.status || data?.data?.status || data?.paymentStatus || '').toString().toLowerCase();
+  return ['failed', 'cancelled', 'canceled', 'expired', 'rejected'].includes(s);
+}
+
 async function createMikrotikUser(userId, username, password, zoneId) {
   try {
     const user = await User.findById(userId);
@@ -134,7 +157,7 @@ async function createMikrotikUser(userId, username, password, zoneId) {
     const result = await routeros.createHotspotUser(username, password || '123456', 'ticket-24h');
     return result.success;
   } catch (error) {
-    console.error('❌ Erreur MikroTik:', error.message);
+    console.error('Erreur MikroTik:', error.message);
     return false;
   }
 }
@@ -166,7 +189,7 @@ async function livrerTicket(order) {
   if (user) {
     user.balance = (user.balance || 0) + order.amount;
     await user.save();
-    console.log(`💰 Vendeur crédité: +${order.amount} FCFA`);
+    console.log(`Vendeur crédité: +${order.amount} FCFA`);
   }
   const mkUser = ticket.username || ticket.code;
   const mkPass = ticket.password || '123456';
@@ -174,8 +197,24 @@ async function livrerTicket(order) {
   return locked;
 }
 
+async function confirmerCommande(order) {
+  if (order.meta && order.meta.type === 'subscription') {
+    const planDurations = { monthly: 30, quarterly: 90, semester: 180, yearly: 365 };
+    const days = planDurations[order.meta.plan] || 30;
+    await Subscription.findOneAndUpdate(
+      { userId: order.userId },
+      { $set: { status: 'active', plan: order.meta.plan, subscriptionStartDate: new Date(), subscriptionEndDate: new Date(Date.now() + days * 24 * 60 * 60 * 1000), amountPaid: order.amount } },
+      { upsert: true, new: true }
+    );
+    order.status = 'paid';
+    await order.save();
+    return order;
+  }
+  return await livrerTicket(order);
+}
+
 app.get('/', (req, res) => {
-  res.json({ message: '🚀 AutoTicket avec PMAfrik' });
+  res.json({ message: 'AutoTicket avec PMAfrik' });
 });
 
 app.post('/api/auth/register', async (req, res) => {
@@ -221,7 +260,7 @@ app.get('/api/zones/:id', auth, async (req, res) => {
   try {
     const id = req.params.id;
     let zone = null;
-    try { zone = await Zone.findById(id).lean(); } catch(e) { zone = null; }
+    try { zone = await Zone.findById(id).lean(); } catch (e) { zone = null; }
     if (zone) return res.json({ success: true, zone: cleanZone(zone) });
     if (!req.authUserId) return res.status(401).json({ message: 'Connexion requise' });
     if (String(req.authUserId) !== String(id)) return res.status(403).json({ message: 'Pas autorisé' });
@@ -325,7 +364,7 @@ app.post('/api/tickets/bulk', auth, requireAuth, async (req, res) => {
     if (!codes || codes.length === 0) return res.status(400).json({ message: 'Aucun code' });
     const tickets = codes.map(code => {
       const c = code.trim();
-      return { userId: ownerId, zoneId: zoneId || null, code: c, productId, profileId: productId, username: c.substring(0,4), password: c.substring(4,8), etat: 'disponible', source: 'bulk' };
+      return { userId: ownerId, zoneId: zoneId || null, code: c, productId, profileId: productId, username: c.substring(0, 4), password: c.substring(4, 8), etat: 'disponible', source: 'bulk' };
     });
     const inserted = await Ticket.insertMany(tickets);
     res.json({ message: `${inserted.length} tickets importés`, tickets: inserted });
@@ -369,7 +408,7 @@ app.get('/api/stats/:userId', auth, requireAuth, async (req, res) => {
   try {
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
     const userId = req.params.userId;
-    const startToday = new Date(); startToday.setHours(0,0,0,0);
+    const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
     const orders = await Order.find({ userId, status: 'paid' });
     const todayOrders = orders.filter(o => new Date(o.createdAt) >= startToday);
     const userZones = await Zone.find(zoneFilterForUser(userId));
@@ -377,8 +416,8 @@ app.get('/api/stats/:userId', auth, requireAuth, async (req, res) => {
     const tickets = await Ticket.countDocuments({ $or: [{ zoneId: { $in: zoneIds } }, { userId: userId }], etat: 'disponible' });
     const user = await User.findById(userId);
     res.json({
-      today: { count: todayOrders.length, revenue: todayOrders.reduce((s,o)=>s+o.amount,0) },
-      total: { count: orders.length, revenue: orders.reduce((s,o)=>s+o.amount,0) },
+      today: { count: todayOrders.length, revenue: todayOrders.reduce((s, o) => s + o.amount, 0) },
+      total: { count: orders.length, revenue: orders.reduce((s, o) => s + o.amount, 0) },
       availableTickets: tickets,
       balance: user ? user.balance : 0
     });
@@ -390,31 +429,31 @@ app.get('/api/stats/advanced/:userId/:period', auth, requireAuth, async (req, re
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
     const userId = req.params.userId;
     const period = parseInt(req.params.period) || 30;
-    const orders = await Order.find({ userId, status: 'paid', createdAt: { $gte: new Date(Date.now() - period*24*60*60*1000) } }).sort({ createdAt: 1 });
+    const orders = await Order.find({ userId, status: 'paid', createdAt: { $gte: new Date(Date.now() - period * 24 * 60 * 60 * 1000) } }).sort({ createdAt: 1 });
     const days = [], labels = [], sales = [], revenues = [];
     const now = new Date();
-    for (let i = period-1; i >=0; i--) {
-      const date = new Date(now); date.setDate(date.getDate()-i); date.setHours(0,0,0,0);
+    for (let i = period - 1; i >= 0; i--) {
+      const date = new Date(now); date.setDate(date.getDate() - i); date.setHours(0, 0, 0, 0);
       days.push(date.toISOString().split('T')[0]);
-      labels.push(date.toLocaleDateString('fr-FR', { day:'2-digit', month:'short' }));
+      labels.push(date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }));
       sales.push(0); revenues.push(0);
     }
     orders.forEach(order => {
-      const d = new Date(order.createdAt); d.setHours(0,0,0,0);
+      const d = new Date(order.createdAt); d.setHours(0, 0, 0, 0);
       const idx = days.indexOf(d.toISOString().split('T')[0]);
-      if (idx !== -1) { sales[idx]+=1; revenues[idx]+=order.amount; }
+      if (idx !== -1) { sales[idx] += 1; revenues[idx] += order.amount; }
     });
     const productStats = {};
     orders.forEach(o => {
-      if(!o.productId) return;
+      if (!o.productId) return;
       const pid = o.productId.toString();
-      if (!productStats[pid]) productStats[pid]={count:0,amount:0};
-      productStats[pid].count+=1; productStats[pid].amount+=o.amount;
+      if (!productStats[pid]) productStats[pid] = { count: 0, amount: 0 };
+      productStats[pid].count += 1; productStats[pid].amount += o.amount;
     });
     const products = await Product.find({ _id: { $in: Object.keys(productStats) } });
-    const map={}; products.forEach(p=>map[p._id.toString()]=p.name);
-    const productData = Object.keys(productStats).map(id=>({ name: map[id]||'Forfait', count: productStats[id].count, amount: productStats[id].amount }));
-    res.json({ labels, sales, revenues, products: productData, summary: { totalSales: sales.reduce((a,b)=>a+b,0), totalRevenue: revenues.reduce((a,b)=>a+b,0), avgRevenue: 0, bestDay: labels[sales.indexOf(Math.max(...sales))]||'-' } });
+    const map = {}; products.forEach(p => map[p._id.toString()] = p.name);
+    const productData = Object.keys(productStats).map(id => ({ name: map[id] || 'Forfait', count: productStats[id].count, amount: productStats[id].amount }));
+    res.json({ labels, sales, revenues, products: productData, summary: { totalSales: sales.reduce((a, b) => a + b, 0), totalRevenue: revenues.reduce((a, b) => a + b, 0), avgRevenue: 0, bestDay: labels[sales.indexOf(Math.max(...sales))] || '-' } });
   } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
 });
 
@@ -422,8 +461,8 @@ app.get('/api/commissions/:userId', auth, requireAuth, async (req, res) => {
   try {
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
     const withdrawals = await Withdrawal.find({ userId: req.params.userId, status: 'completed' });
-    res.json({ totalCommission: 0, totalWithdrawn: withdrawals.reduce((s,w)=>s+w.amount,0), count: withdrawals.length, withdrawals: withdrawals.slice(0,20) });
-  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
+    res.json({ totalCommission: 0, totalWithdrawn: withdrawals.reduce((s, w) => s + w.amount, 0), count: withdrawals.length, withdrawals: withdrawals.slice(0, 20) });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
 app.post('/api/withdrawals', auth, requireAuth, async (req, res) => {
@@ -434,31 +473,28 @@ app.post('/api/withdrawals', auth, requireAuth, async (req, res) => {
     if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
     if (!amount || amount < 1000) return res.status(400).json({ message: 'Minimum 1000 FCFA' });
     if (amount > user.balance) return res.status(400).json({ message: 'Solde insuffisant' });
-    const feeAmount = 0;
-    const commissionAmount = 0;
-    const netAmount = amount;
     user.balance -= amount;
     await user.save();
-    const withdrawal = new Withdrawal({ userId: ownerId, amount, feeAmount, commissionAmount, netAmount, phone, method, status: 'pending', transactionId: `WTD-${Date.now()}-${Math.floor(Math.random()*10000)}` });
+    const withdrawal = new Withdrawal({ userId: ownerId, amount, feeAmount: 0, commissionAmount: 0, netAmount: amount, phone, method, status: 'pending', transactionId: `WTD-${Date.now()}-${Math.floor(Math.random() * 10000)}` });
     await withdrawal.save();
-    res.json({ success: true, amount, fees: 0, commission: 0, netAmount, newBalance: user.balance, transactionId: withdrawal.transactionId, message: 'Demande de retrait en attente de validation - Aucune commission' });
-  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
+    res.json({ success: true, amount, fees: 0, commission: 0, netAmount: amount, newBalance: user.balance, transactionId: withdrawal.transactionId, message: 'Demande de retrait en attente de validation' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
 app.post('/api/payment/initiate', async (req, res) => {
   try {
     let { userId, productId, customerPhone, zoneId: bodyZoneId } = req.body;
-    if (!userId && bodyZoneId) { try { const z = await Zone.findById(bodyZoneId); if (z) userId = z.userId || z.ownerId || z.owner; } catch(e){} }
-    if (!userId && productId) { try { const p = await Product.findById(productId); if (p) userId = p.userId; } catch(e){} }
+    if (!userId && bodyZoneId) { try { const z = await Zone.findById(bodyZoneId); if (z) userId = z.userId || z.ownerId || z.owner; } catch (e) {} }
+    if (!userId && productId) { try { const p = await Product.findById(productId); if (p) userId = p.userId; } catch (e) {} }
     if (!userId || !productId || !customerPhone) return res.status(400).json({ message: 'Tous les champs sont requis' });
     const product = await Product.findOne({ _id: productId, userId });
     if (!product) return res.status(404).json({ message: 'Forfait non trouvé' });
-    const zoneId = product.zoneId;
+    const zoneId = product.zoneId || bodyZoneId;
     if (!zoneId) return res.status(400).json({ message: 'Aucune zone associée' });
     const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
     if (ticketDispo === 0) return res.status(400).json({ message: 'Plus de tickets disponibles' });
     if (!PMA_PUBLIC_KEY || !PMA_SECRET) return res.status(500).json({ message: 'Clés PMAfrik manquantes sur Render' });
-    const order = new Order({ userId, zoneId, productId, customerPhone, amount: product.price, status: 'pending', transactionId: `PMA-${Date.now()}-${Math.floor(Math.random()*10000)}` });
+    const order = new Order({ userId, zoneId, productId, customerPhone, amount: product.price, status: 'pending', transactionId: `PMA-${Date.now()}-${Math.floor(Math.random() * 10000)}` });
     await order.save();
     const pmaRes = await axios.post(`${PMA_BASE_URL}/api/v1/pay`, {
       amount: product.price,
@@ -468,125 +504,129 @@ app.post('/api/payment/initiate', async (req, res) => {
       returnUrl: `${FRONTEND_URL}/achat.html?orderId=${order._id}`,
       reference: order.transactionId,
       description: `AutoTicket - ${product.name}`
-    }, {
-      headers: { 'Content-Type': 'application/json', 'X-API-Key': PMA_PUBLIC_KEY, 'Authorization': `Bearer ${PMA_SECRET}` },
-      timeout: 30000
-    });
+    }, { headers: pmaHeaders(), timeout: 30000 });
     const data = pmaRes.data;
+    console.log('Réponse création PMA:', JSON.stringify(data));
     const paymentUrl = data.paymentUrl || data.url || data.checkoutUrl || data.data?.paymentUrl;
-    const paymentId = data.id || data.paymentId || data.reference || data.data?.id;
+    const paymentId = data.transactionId || data.id || data.paymentId || data.data?.transactionId || data.data?.id;
     if (!paymentUrl) {
       order.status = 'failed'; await order.save();
-      return res.status(500).json({ success:false, message:'PMAfrik n’a pas renvoyé de paymentUrl', data });
+      return res.status(500).json({ success: false, message: 'PMAfrik n’a pas renvoyé de paymentUrl', data });
     }
     order.paymentId = paymentId;
     await order.save();
-    return res.json({ success:true, paymentUrl, paymentId, orderId: order._id });
+    return res.json({ success: true, paymentUrl, paymentId, orderId: order._id });
   } catch (error) {
-    console.error('❌ Erreur PMAfrik:', error.response?.data || error.message);
-    return res.status(500).json({ success:false, message:'Erreur initiation paiement', error: error.response?.data || error.message });
+    console.error('Erreur PMAfrik:', error.response?.data || error.message);
+    return res.status(500).json({ success: false, message: 'Erreur initiation paiement', error: error.response?.data || error.message });
   }
 });
 
 app.get('/api/payment/status/:orderId', async (req, res) => {
   try {
-    const order = await Order.findById(req.params.orderId);
+    let order = await Order.findById(req.params.orderId);
     if (!order) return res.status(404).json({ message: 'Commande non trouvée' });
-    if (order.status === 'paid') {
-      const ticket = await Ticket.findById(order.ticketId);
+
+    if (order.status === 'pending' && order.paymentId) {
+      try {
+        const data = await verifierStatutPMA(order.paymentId);
+        console.log('Statut PMA:', JSON.stringify(data));
+        if (statutEstPaye(data)) {
+          order = await confirmerCommande(order);
+        } else if (statutEstEchoue(data)) {
+          order.status = 'failed';
+          await order.save();
+        }
+      } catch (e) {
+        console.log('Vérif statut PMA échouée:', e.response?.data || e.message);
+      }
+    }
+
+    if (order && order.status === 'paid') {
+      const ticket = order.ticketId ? await Ticket.findById(order.ticketId) : null;
       return res.json({
-        status:'paid',
+        status: 'paid',
         ticket: ticket ? {
           code: ticket.code,
-          username: ticket.username || ticket.code?.substring(0,4),
-          password: ticket.password || ticket.code?.substring(4,8)
+          username: ticket.username || ticket.code?.substring(0, 4),
+          password: ticket.password || ticket.code?.substring(4, 8)
         } : null,
         amount: order.amount
       });
     }
-    if (order.status === 'failed') return res.json({ status:'failed', message:'Paiement échoué' });
-    res.json({ status:'pending', message:'En attente de confirmation' });
-  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
+    if (!order || order.status === 'failed') return res.json({ status: 'failed', message: 'Paiement échoué' });
+    res.json({ status: 'pending', message: 'En attente de confirmation' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.get('/api/payment/pma-status/:transactionId', async (req, res) => {
+  try {
+    const data = await verifierStatutPMA(req.params.transactionId);
+    res.json(data);
+  } catch (e) {
+    res.status(e.response?.status || 500).json({ message: e.message, data: e.response?.data });
+  }
 });
 
 app.post('/api/payment/webhook-pma', async (req, res) => {
   try {
-        console.log('🔔 WEBHOOK PMA REÇU', JSON.stringify(req.headers), JSON.stringify(req.body));
+    console.log('WEBHOOK PMA REÇU', JSON.stringify(req.headers), JSON.stringify(req.body));
     const signature = req.headers['x-pmaafrik-signature'] || req.headers['x-signature'] || req.headers['x-pma-signature'];
     const raw = req.rawBody ? req.rawBody.toString() : JSON.stringify(req.body);
-    if (!PMA_SECRET) return res.status(500).send('Server misconfigured');
-    if (!signature) return res.status(401).send('Missing signature');
-    const expected = crypto.createHmac('sha256', PMA_SECRET).update(raw).digest('hex');
-    const sigBuf = Buffer.from(signature);
-    const expBuf = Buffer.from(expected);
-    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-      console.log('❌ Signature reçue:', signature, 'attendue:', expected);
-      return res.status(401).send('Bad signature');
+    if (signature && PMA_SECRET) {
+      const expected = crypto.createHmac('sha256', PMA_SECRET).update(raw).digest('hex');
+      const sigBuf = Buffer.from(signature);
+      const expBuf = Buffer.from(expected);
+      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+        console.log('Signature reçue:', signature, 'attendue:', expected);
+        return res.status(401).send('Bad signature');
+      }
     }
     const { reference, transactionId, paymentId, id, status } = req.body;
-    const ref = reference || transactionId;
     let order = null;
-    if (ref) order = await Order.findOne({ transactionId: ref });
-    if (!order && ref) order = await Order.findById(ref).catch(()=>null);
-    if (!order) return res.status(404).json({ message:'Commande non trouvée' });
-    const statut = (status || req.body.paymentStatus || '').toString().toLowerCase();
-    if (['success','paid','completed','successful'].includes(statut)) {
+    if (reference) order = await Order.findOne({ transactionId: reference });
+    const pid = transactionId || paymentId || id;
+    if (!order && pid) order = await Order.findOne({ paymentId: pid });
+    if (!order && reference) order = await Order.findById(reference).catch(() => null);
+    if (!order) return res.status(404).json({ message: 'Commande non trouvée' });
+    if (order.status === 'paid') return res.json({ success: true, message: 'Déjà confirmé' });
+
+    let paye = ['success', 'paid', 'completed', 'successful', 'succeeded'].includes((status || req.body.paymentStatus || '').toString().toLowerCase());
+    const idAVerifier = pid || order.paymentId;
+    if (idAVerifier) {
       try {
-        const pid = paymentId || id;
-        if (pid && pid !== ref) {
-          const verif = await axios.get(`${PMA_BASE_URL}/api/v1/payments/${pid}`, { headers: { 'X-API-Key': PMA_PUBLIC_KEY }, timeout: 10000 });
-          const vStatut = (verif.data.status || verif.data.data?.status || '').toString().toLowerCase();
-          if (vStatut && !['success','paid','completed','successful'].includes(vStatut)) return res.json({ ok:true, message:'Pas encore confirmé chez PMA' });
+        const data = await verifierStatutPMA(idAVerifier);
+        console.log('Vérif webhook PMA:', JSON.stringify(data));
+        paye = statutEstPaye(data);
+        if (statutEstEchoue(data)) {
+          order.status = 'failed'; await order.save();
+          return res.json({ success: false, message: 'Paiement échoué' });
         }
-      } catch(e) { console.log('⚠️ Vérif PMA échouée:', e.message); }
-      if (order.meta && order.meta.type === 'subscription') {
-        const planDurations = { monthly:30, quarterly:90, semester:180, yearly:365 };
-        const days = planDurations[order.meta.plan] || 30;
-        await Subscription.findOneAndUpdate(
-          { userId: order.userId },
-          { $set: { status: 'active', plan: order.meta.plan, subscriptionStartDate: new Date(), subscriptionEndDate: new Date(Date.now() + days*24*60*60*1000), amountPaid: order.amount } },
-          { upsert: true, new: true }
-        );
-        order.status = 'paid'; await order.save();
-        return res.json({ success:true, message:'Abonnement activé' });
-      }
-      await livrerTicket(order);
-      return res.json({ success:true, message:'Paiement confirmé' });
-    } else {
-      order.status = 'failed'; await order.save();
-      return res.json({ success:false, message:'Paiement échoué' });
+      } catch (e) { console.log('Vérif PMA échouée:', e.response?.data || e.message); }
     }
-  } catch (error) { res.status(500).json({ message:'Erreur webhook' }); }
+    if (paye) {
+      await confirmerCommande(order);
+      return res.json({ success: true, message: 'Paiement confirmé' });
+    }
+    return res.json({ ok: true, message: 'Pas encore confirmé chez PMA' });
+  } catch (error) {
+    console.error('Erreur webhook:', error.message);
+    res.status(500).json({ message: 'Erreur webhook' });
+  }
 });
 
-app.post('/api/payment/webhook', (req,res,next)=>{ req.url='/api/payment/webhook-pma'; app.handle(req,res,next); });
-app.get('/api/payment/pma-status/:id', async (req, res) => {
-  try {
-    const r = await axios.get(`${PMA_BASE_URL}/api/v1/payments/${req.params.id}`, {
-      headers: { 'X-API-Key': PMA_PUBLIC_KEY, 'Authorization': `Bearer ${PMA_SECRET}` }
-    });
-    res.json(r.data);
-  } catch (e) { res.status(500).json({ message: e.message, data: e.response?.data }); }
-});
-app.get('/api/payment/pma-list', async (req, res) => {
-  try {
-    const r = await axios.get(`${PMA_BASE_URL}/api/v1/payments`, {
-      headers: { 'X-API-Key': PMA_PUBLIC_KEY, 'Authorization': `Bearer ${PMA_SECRET}` }
-    });
-    res.json(r.data);
-  } catch (e) { res.status(500).json({ message: e.message, data: e.response?.data }); }
-});
+app.post('/api/payment/webhook', (req, res, next) => { req.url = '/api/payment/webhook-pma'; app.handle(req, res, next); });
 
 app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
   try {
     const { userId, plan, phone } = req.body;
     const ownerId = req.authUserId || userId;
-    const planDurations = { monthly:30, quarterly:90, semester:180, yearly:365 };
+    const planDurations = { monthly: 30, quarterly: 90, semester: 180, yearly: 365 };
     const planPrices = { monthly: 5000, quarterly: 13000, semester: 24000, yearly: 45000 };
-    if (!planDurations[plan]) return res.status(400).json({ message:'Plan invalide' });
-    if (!phone) return res.status(400).json({ message:'Téléphone requis' });
+    if (!planDurations[plan]) return res.status(400).json({ message: 'Plan invalide' });
+    if (!phone) return res.status(400).json({ message: 'Téléphone requis' });
     if (!PMA_PUBLIC_KEY || !PMA_SECRET) return res.status(500).json({ message: 'Clés PMAfrik manquantes' });
-    const order = new Order({ userId: ownerId, zoneId: null, productId: null, customerPhone: phone, amount: planPrices[plan], status:'pending', transactionId:`SUB-${Date.now()}-${Math.floor(Math.random()*10000)}`, meta: { type:'subscription', plan } });
+    const order = new Order({ userId: ownerId, zoneId: null, productId: null, customerPhone: phone, amount: planPrices[plan], status: 'pending', transactionId: `SUB-${Date.now()}-${Math.floor(Math.random() * 10000)}`, meta: { type: 'subscription', plan } });
     await order.save();
     const pmaRes = await axios.post(`${PMA_BASE_URL}/api/v1/pay`, {
       amount: planPrices[plan],
@@ -596,17 +636,15 @@ app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
       returnUrl: `${FRONTEND_URL}/dashboard.html?sub=success`,
       reference: order.transactionId,
       description: `AutoTicket Abonnement - ${plan}`
-    }, {
-      headers: { 'Content-Type': 'application/json', 'X-API-Key': PMA_PUBLIC_KEY, 'Authorization': `Bearer ${PMA_SECRET}` },
-      timeout: 30000
-    });
+    }, { headers: pmaHeaders(), timeout: 30000 });
     const data = pmaRes.data;
+    console.log('Réponse création PMA abonnement:', JSON.stringify(data));
     const paymentUrl = data.paymentUrl || data.url || data.checkoutUrl || data.data?.paymentUrl;
-    if (!paymentUrl) { order.status='failed'; await order.save(); return res.status(500).json({ success:false, message:'PMAfrik n’a pas renvoyé de paymentUrl', data }); }
-    order.paymentId = data.id || data.paymentId || data.data?.id;
+    if (!paymentUrl) { order.status = 'failed'; await order.save(); return res.status(500).json({ success: false, message: 'PMAfrik n’a pas renvoyé de paymentUrl', data }); }
+    order.paymentId = data.transactionId || data.id || data.paymentId || data.data?.transactionId || data.data?.id;
     await order.save();
-    return res.json({ success:true, paymentUrl, paymentId: order.paymentId, orderId: order._id, amount: planPrices[plan] });
-  } catch (e) { res.status(500).json({ message:'Erreur', error: e.response?.data || e.message }); }
+    return res.json({ success: true, paymentUrl, paymentId: order.paymentId, orderId: order._id, amount: planPrices[plan] });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.response?.data || e.message }); }
 });
 
 app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
@@ -647,21 +685,20 @@ app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
 // =============================================
 app.get('/api/admin/commissions/stats', requireAdmin, async (req, res) => {
   try {
-    const withdrawals = await Withdrawal.find({ status:'completed' }).sort({ createdAt:-1 }).populate('userId','name email phone');
+    const withdrawals = await Withdrawal.find({ status: 'completed' }).sort({ createdAt: -1 }).populate('userId', 'name email phone');
     const subOrders = await Order.find({ status: 'paid', 'meta.type': 'subscription' });
     const adminWithdrawals = await Withdrawal.find({ userId: null, status: 'completed' });
-    const totalCommission = subOrders.reduce((s,o)=>s+o.amount,0) - adminWithdrawals.reduce((s,w)=>s+w.amount,0);
-    const totalWithdrawn = adminWithdrawals.reduce((s,w)=>s+w.amount,0);
-    const totalFees = 0;
-    res.json({ totalCommission, totalWithdrawn, totalFees, totalRetraits: withdrawals.length, withdrawals: withdrawals.slice(0,50) });
-  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
+    const totalCommission = subOrders.reduce((s, o) => s + o.amount, 0) - adminWithdrawals.reduce((s, w) => s + w.amount, 0);
+    const totalWithdrawn = adminWithdrawals.reduce((s, w) => s + w.amount, 0);
+    res.json({ totalCommission, totalWithdrawn, totalFees: 0, totalRetraits: withdrawals.length, withdrawals: withdrawals.slice(0, 50) });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
 app.get('/api/admin/withdrawals/recent', requireAdmin, async (req, res) => {
   try {
-    const withdrawals = await Withdrawal.find({ status:'completed' }).sort({ createdAt:-1 }).limit(30).populate('userId','name email phone');
+    const withdrawals = await Withdrawal.find({ status: 'completed' }).sort({ createdAt: -1 }).limit(30).populate('userId', 'name email phone');
     res.json({ withdrawals });
-  } catch (e) { res.status(500).json({ message:'Erreur', error:e.message }); }
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
 app.post('/api/admin/withdraw-commission', requireAdmin, async (req, res) => {
@@ -669,14 +706,14 @@ app.post('/api/admin/withdraw-commission', requireAdmin, async (req, res) => {
     const { amount, phone, method } = req.body;
     const subOrders = await Order.find({ status: 'paid', 'meta.type': 'subscription' });
     const adminWithdrawals = await Withdrawal.find({ userId: null, status: 'completed' });
-    const totalCommission = subOrders.reduce((s,o)=>s+o.amount,0) - adminWithdrawals.reduce((s,w)=>s+w.amount,0);
-    if (!amount || amount < 1000) return res.status(400).json({ success:false, message:'Minimum 1000 FCFA' });
-    if (amount > totalCommission) return res.status(400).json({ success:false, message:`Solde insuffisant. Disponible : ${totalCommission} FCFA` });
-    if (!phone || phone.length < 8) return res.status(400).json({ success:false, message:'Numéro valide requis' });
-    const adminWithdrawal = new Withdrawal({ userId:null, amount, feeAmount:0, commissionAmount: -amount, netAmount: amount, phone, method: method||'airtelmoney', status:'completed', transactionId:`ADMIN-${Date.now()}-${Math.floor(Math.random()*10000)}`, completedAt: new Date() });
+    const totalCommission = subOrders.reduce((s, o) => s + o.amount, 0) - adminWithdrawals.reduce((s, w) => s + w.amount, 0);
+    if (!amount || amount < 1000) return res.status(400).json({ success: false, message: 'Minimum 1000 FCFA' });
+    if (amount > totalCommission) return res.status(400).json({ success: false, message: `Solde insuffisant. Disponible : ${totalCommission} FCFA` });
+    if (!phone || phone.length < 8) return res.status(400).json({ success: false, message: 'Numéro valide requis' });
+    const adminWithdrawal = new Withdrawal({ userId: null, amount, feeAmount: 0, commissionAmount: -amount, netAmount: amount, phone, method: method || 'airtelmoney', status: 'completed', transactionId: `ADMIN-${Date.now()}-${Math.floor(Math.random() * 10000)}`, completedAt: new Date() });
     await adminWithdrawal.save();
-    res.json({ success:true, message:`Retrait de ${amount} FCFA vers ${phone}`, transactionId: adminWithdrawal.transactionId, remainingCommission: totalCommission - amount });
-  } catch (e) { res.status(500).json({ success:false, message:'Erreur serveur', error:e.message }); }
+    res.json({ success: true, message: `Retrait de ${amount} FCFA vers ${phone}`, transactionId: adminWithdrawal.transactionId, remainingCommission: totalCommission - amount });
+  } catch (e) { res.status(500).json({ success: false, message: 'Erreur serveur', error: e.message }); }
 });
 
 app.get('/api/admin/users', requireAdmin, async (req, res) => {
@@ -727,5 +764,5 @@ app.get('/api/admin/errors', requireAdmin, async (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`🚀 AutoTicket sur http://localhost:${PORT}`);
+  console.log(`AutoTicket sur http://localhost:${PORT}`);
 });
