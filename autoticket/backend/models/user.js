@@ -11,7 +11,9 @@ const UserSchema = new mongoose.Schema({
   gpsEnabled: { type: Boolean, default: false },
   gpsLat: { type: Number, default: null },
   gpsLng: { type: Number, default: null },
-  isActive: { type: Boolean, default: true }
+  isActive: { type: Boolean, default: true },
+  airtelNumber: { type: String, default: '' },
+  smsSecret: { type: String, default: '', select: false }
 }, { timestamps: true });
 
 module.exports = mongoose.model('User', UserSchema);

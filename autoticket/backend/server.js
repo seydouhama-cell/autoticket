@@ -685,11 +685,40 @@ app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
 });
 
 // =============================================
-// PAIEMENT AIRTEL MONEY PAR SMS
-// Variables Render requises : SMS_SECRET, AIRTEL_MONEY_NUMBER
+// PAIEMENT AIRTEL MONEY PAR SMS (par vendeur)
+// Chaque vendeur recoit sur son propre numero
+// et transfere ses SMS avec son propre secret
 // =============================================
-const SMS_SECRET = process.env.SMS_SECRET || '';
-const AIRTEL_MONEY_NUMBER = process.env.AIRTEL_MONEY_NUMBER || '';
+
+app.get('/api/settings/airtel', auth, requireAuth, async (req, res) => {
+  try {
+    const user = await User.findById(req.authUserId).select('+smsSecret');
+    if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
+    res.json({
+      airtelNumber: user.airtelNumber || '',
+      smsSecret: user.smsSecret || '',
+      webhookUrl: `${BACKEND_URL}/api/payment/sms-airtel`
+    });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/settings/airtel', auth, requireAuth, async (req, res) => {
+  try {
+    const airtelNumber = (req.body.airtelNumber || '').toString().replace(/\D/g, '');
+    if (!/^\d{8}$/.test(airtelNumber)) return res.status(400).json({ message: 'Numéro Airtel invalide, 8 chiffres requis' });
+    const user = await User.findById(req.authUserId).select('+smsSecret');
+    if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
+    user.airtelNumber = airtelNumber;
+    if (!user.smsSecret) user.smsSecret = crypto.randomBytes(16).toString('hex');
+    await user.save();
+    res.json({
+      success: true,
+      airtelNumber: user.airtelNumber,
+      smsSecret: user.smsSecret,
+      webhookUrl: `${BACKEND_URL}/api/payment/sms-airtel`
+    });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
 
 app.post('/api/payment/airtel/initiate', async (req, res) => {
   try {
@@ -703,11 +732,12 @@ app.post('/api/payment/airtel/initiate', async (req, res) => {
     if (!zoneId) return res.status(400).json({ message: 'Aucune zone associée' });
     const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
     if (ticketDispo === 0) return res.status(400).json({ message: 'Plus de tickets disponibles' });
-    if (!AIRTEL_MONEY_NUMBER) return res.status(500).json({ message: 'AIRTEL_MONEY_NUMBER manquant sur Render' });
+    const seller = await User.findById(userId);
+    if (!seller || !seller.airtelNumber) return res.status(400).json({ message: 'Ce vendeur n’a pas encore configuré son numéro Airtel Money' });
 
-    // Montant unique : prix + code de 1 a 99, libre parmi les commandes en attente
+    // Montant unique pour ce vendeur : prix + code de 1 a 99
     const depuis = new Date(Date.now() - 2 * 60 * 60 * 1000);
-    const enAttente = await Order.find({ status: 'pending', 'meta.method': 'airtel_sms', createdAt: { $gte: depuis } }).select('amount');
+    const enAttente = await Order.find({ userId, status: 'pending', 'meta.method': 'airtel_sms', createdAt: { $gte: depuis } }).select('amount');
     const pris = new Set(enAttente.map(o => o.amount));
     let code = null;
     for (let i = 1; i <= 99; i++) {
@@ -724,7 +754,7 @@ app.post('/api/payment/airtel/initiate', async (req, res) => {
       meta: { method: 'airtel_sms', baseAmount: product.price, code }
     });
     await order.save();
-    return res.json({ success: true, orderId: order._id, amountToPay, baseAmount: product.price, receiverNumber: AIRTEL_MONEY_NUMBER });
+    return res.json({ success: true, orderId: order._id, amountToPay, baseAmount: product.price, receiverNumber: seller.airtelNumber });
   } catch (error) {
     console.error('Erreur Airtel initiate:', error.message);
     return res.status(500).json({ success: false, message: 'Erreur initiation Airtel', error: error.message });
@@ -733,12 +763,14 @@ app.post('/api/payment/airtel/initiate', async (req, res) => {
 
 app.post('/api/payment/sms-airtel', async (req, res) => {
   try {
-    if (!SMS_SECRET || req.headers['x-sms-secret'] !== SMS_SECRET) {
-      return res.status(403).json({ message: 'Secret invalide' });
-    }
+    const secret = req.headers['x-sms-secret'] || '';
+    if (!secret) return res.status(403).json({ message: 'Secret manquant' });
+    const seller = await User.findOne({ smsSecret: secret }).select('+smsSecret');
+    if (!seller) return res.status(403).json({ message: 'Secret invalide' });
+
     const from = (req.body.from || req.body.sender || '').toString();
     const message = (req.body.message || req.body.text || req.body.body || '').toString();
-    console.log('SMS RECU DE:', from, '|', message);
+    console.log('SMS RECU vendeur:', seller.email, '| DE:', from, '|', message);
     if (from && !from.toUpperCase().includes('AIRTELMONEY')) {
       return res.json({ ok: true, ignore: 'expediteur' });
     }
@@ -755,12 +787,13 @@ app.post('/api/payment/sms-airtel', async (req, res) => {
     }
     const depuis = new Date(Date.now() - 2 * 60 * 60 * 1000);
     const order = await Order.findOne({
+      userId: seller._id,
       status: 'pending', amount,
       'meta.method': 'airtel_sms',
       createdAt: { $gte: depuis }
     }).sort({ createdAt: 1 });
     if (!order) {
-      console.log('SMS Airtel sans commande correspondante:', amount, senderPhone);
+      console.log('SMS Airtel sans commande correspondante:', seller.email, amount, senderPhone);
       return res.json({ ok: true, ignore: 'aucune commande pour ce montant', amount });
     }
     order.paymentId = txnId;
@@ -813,7 +846,7 @@ app.post('/api/admin/withdraw-commission', requireAdmin, async (req, res) => {
 
 app.get('/api/admin/users', requireAdmin, async (req, res) => {
   try {
-    const users = await User.find().select('-password').sort({ createdAt: -1 }).lean();
+    const users = await User.find().select('-password -smsSecret').sort({ createdAt: -1 }).lean();
     res.json(users.map(u => ({
       ...u,
       lat: u.gpsLat || null,
