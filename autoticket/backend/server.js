@@ -1,6 +1,6 @@
 // =============================================
-// AUTOTICKET - SERVEUR CORRIGÉ AVEC PMAFRIK
-// Niger - VERSION FINALE CORRIGÉE
+// AUTOTICKET - SERVEUR AVEC PMAFRIK + AIRTEL SMS
+// Niger - VERSION FINALE CORRIGEE
 // 0% COMMISSION - 15 JOURS D'ESSAI
 // =============================================
 const express = require('express');
@@ -36,7 +36,7 @@ const BACKEND_URL = (process.env.BACKEND_URL || 'https://autoticket-backend-ktsj
 app.use(cors({
   origin: ['https://autoticket-maradi.vercel.app', 'https://autoticket-pi.vercel.app', FRONTEND_URL, BACKEND_URL, 'http://localhost:5500', 'http://127.0.0.1:5500'],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'x-pmaafrik-signature', 'x-signature', 'x-pma-signature'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'x-pmaafrik-signature', 'x-signature', 'x-pma-signature', 'x-sms-secret'],
   credentials: true
 }));
 app.use(express.json({
@@ -190,9 +190,10 @@ async function livrerTicket(order) {
   await locked.save();
   const user = await User.findById(order.userId);
   if (user) {
-    user.balance = (user.balance || 0) + order.amount;
+    const montantCredite = (order.meta && order.meta.baseAmount) || order.amount;
+    user.balance = (user.balance || 0) + montantCredite;
     await user.save();
-    console.log(`Vendeur crédité: +${order.amount} FCFA`);
+    console.log(`Vendeur crédité: +${montantCredite} FCFA`);
   }
   const mkUser = ticket.username || ticket.code;
   const mkPass = ticket.password || '123456';
@@ -530,7 +531,7 @@ app.get('/api/payment/status/:orderId', async (req, res) => {
     let order = await Order.findById(req.params.orderId);
     if (!order) return res.status(404).json({ message: 'Commande non trouvée' });
 
-    if (order.status === 'pending' && order.paymentId) {
+    if (order.status === 'pending' && order.paymentId && !(order.meta && order.meta.method === 'airtel_sms')) {
       try {
         const data = await verifierStatutPMA(order.paymentId);
         console.log('Statut PMA:', JSON.stringify(data));
@@ -681,6 +682,97 @@ app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
     }
     res.json({ status, daysLeft, subscriptionEndDate: sub.subscriptionEndDate, plan: sub.plan || 'monthly', isActive: status === 'active' || status === 'trial' });
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+// =============================================
+// PAIEMENT AIRTEL MONEY PAR SMS
+// Variables Render requises : SMS_SECRET, AIRTEL_MONEY_NUMBER
+// =============================================
+const SMS_SECRET = process.env.SMS_SECRET || '';
+const AIRTEL_MONEY_NUMBER = process.env.AIRTEL_MONEY_NUMBER || '';
+
+app.post('/api/payment/airtel/initiate', async (req, res) => {
+  try {
+    let { userId, productId, customerPhone, zoneId: bodyZoneId } = req.body;
+    if (!userId && bodyZoneId) { try { const z = await Zone.findById(bodyZoneId); if (z) userId = z.userId || z.ownerId || z.owner; } catch (e) {} }
+    if (!userId && productId) { try { const p = await Product.findById(productId); if (p) userId = p.userId; } catch (e) {} }
+    if (!userId || !productId || !customerPhone) return res.status(400).json({ message: 'Tous les champs sont requis' });
+    const product = await Product.findOne({ _id: productId, userId });
+    if (!product) return res.status(404).json({ message: 'Forfait non trouvé' });
+    const zoneId = product.zoneId || bodyZoneId;
+    if (!zoneId) return res.status(400).json({ message: 'Aucune zone associée' });
+    const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
+    if (ticketDispo === 0) return res.status(400).json({ message: 'Plus de tickets disponibles' });
+    if (!AIRTEL_MONEY_NUMBER) return res.status(500).json({ message: 'AIRTEL_MONEY_NUMBER manquant sur Render' });
+
+    // Montant unique : prix + code de 1 a 99, libre parmi les commandes en attente
+    const depuis = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const enAttente = await Order.find({ status: 'pending', 'meta.method': 'airtel_sms', createdAt: { $gte: depuis } }).select('amount');
+    const pris = new Set(enAttente.map(o => o.amount));
+    let code = null;
+    for (let i = 1; i <= 99; i++) {
+      const candidat = product.price + i;
+      if (!pris.has(candidat)) { code = i; break; }
+    }
+    if (code === null) return res.status(503).json({ message: 'Trop de commandes en attente, réessayez dans quelques minutes' });
+
+    const amountToPay = product.price + code;
+    const order = new Order({
+      userId, zoneId, productId, customerPhone,
+      amount: amountToPay, status: 'pending',
+      transactionId: `AIR-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+      meta: { method: 'airtel_sms', baseAmount: product.price, code }
+    });
+    await order.save();
+    return res.json({ success: true, orderId: order._id, amountToPay, baseAmount: product.price, receiverNumber: AIRTEL_MONEY_NUMBER });
+  } catch (error) {
+    console.error('Erreur Airtel initiate:', error.message);
+    return res.status(500).json({ success: false, message: 'Erreur initiation Airtel', error: error.message });
+  }
+});
+
+app.post('/api/payment/sms-airtel', async (req, res) => {
+  try {
+    if (!SMS_SECRET || req.headers['x-sms-secret'] !== SMS_SECRET) {
+      return res.status(403).json({ message: 'Secret invalide' });
+    }
+    const from = (req.body.from || req.body.sender || '').toString();
+    const message = (req.body.message || req.body.text || req.body.body || '').toString();
+    console.log('SMS RECU DE:', from, '|', message);
+    if (from && !from.toUpperCase().includes('AIRTELMONEY')) {
+      return res.json({ ok: true, ignore: 'expediteur' });
+    }
+    const m = message.match(/recu\s+([\d\s]+)\s*FCFA\s+venant de\s+(\d+)/i);
+    if (!m) return res.json({ ok: true, ignore: 'pas une reception Airtel Money' });
+    const amount = parseInt(m[1].replace(/\s/g, ''), 10);
+    const senderPhone = m[2];
+    const txnMatch = message.match(/transaction\s+([A-Z0-9.]+)/i);
+    const txnId = txnMatch ? txnMatch[1] : null;
+
+    if (txnId) {
+      const deja = await Order.findOne({ paymentId: txnId });
+      if (deja) return res.json({ ok: true, ignore: 'transaction deja traitee' });
+    }
+    const depuis = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const order = await Order.findOne({
+      status: 'pending', amount,
+      'meta.method': 'airtel_sms',
+      createdAt: { $gte: depuis }
+    }).sort({ createdAt: 1 });
+    if (!order) {
+      console.log('SMS Airtel sans commande correspondante:', amount, senderPhone);
+      return res.json({ ok: true, ignore: 'aucune commande pour ce montant', amount });
+    }
+    order.paymentId = txnId;
+    order.meta = { ...order.meta, senderPhone, smsText: message };
+    await order.save();
+    const confirmed = await confirmerCommande(order);
+    console.log('Commande Airtel confirmee:', order._id, amount, senderPhone);
+    return res.json({ success: true, orderId: order._id, status: confirmed ? confirmed.status : 'failed' });
+  } catch (error) {
+    console.error('Erreur SMS Airtel:', error.message);
+    return res.status(500).json({ message: 'Erreur SMS', error: error.message });
+  }
 });
 
 // =============================================
