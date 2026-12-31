@@ -403,15 +403,25 @@ app.post('/api/tickets/import-pdf', auth, requireAuth, upload.single('file'), as
     const data = await pdfParse(req.file.buffer);
     const text = data.text;
     const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-    const codes = lines.filter(l => /^[a-z]{4}\d{4}$/.test(l));
+    const codes = [...new Set(lines.filter(l => /^[a-z]{4}\d{4}$/.test(l)))];
     if (codes.length === 0) return res.status(400).json({ message: 'Aucun code valide', preview: text.slice(0, 500) });
-    const tickets = codes.map(code => ({ userId: ownerId, zoneId, productId, profileId: productId, code, username: code.substring(0, 4), password: code.substring(4, 8), etat: 'disponible', source: 'import' }));
-    const existing = await Ticket.find({ zoneId, code: { $in: codes } });
+    const existing = await Ticket.find({ code: { $in: codes } });
     const existingSet = new Set(existing.map(t => t.code));
-    const newTickets = tickets.filter(t => !existingSet.has(t.code));
-    if (newTickets.length === 0) return res.status(400).json({ message: 'Tous les codes existent déjà' });
-    const inserted = await Ticket.insertMany(newTickets);
-    res.json({ success: true, message: `${inserted.length} tickets importés`, total: codes.length, imported: inserted.length, duplicates: codes.length - newTickets.length, tickets: inserted });
+    const newCodes = codes.filter(c => !existingSet.has(c));
+    let inserted = [];
+    if (newCodes.length > 0) {
+      inserted = await Ticket.insertMany(newCodes.map(code => ({ userId: ownerId, zoneId, productId, profileId: productId, price: product.price, code, username: code.substring(0, 4), password: code.substring(4, 8), etat: 'disponible', source: 'import' })));
+    }
+    let reattached = 0;
+    const toFix = existing.filter(t => t.etat === 'disponible' && (String(t.productId) !== String(productId) || String(t.zoneId) !== String(zoneId)));
+    if (toFix.length > 0) {
+      const r = await Ticket.updateMany(
+        { _id: { $in: toFix.map(t => t._id) }, etat: 'disponible' },
+        { $set: { userId: ownerId, zoneId, productId, profileId: productId, price: product.price } }
+      );
+      reattached = r.modifiedCount || toFix.length;
+    }
+    res.json({ success: true, message: `${inserted.length} tickets importés, ${reattached} rattachés au forfait`, total: codes.length, imported: inserted.length, reattached, duplicates: codes.length - newCodes.length, tickets: inserted });
   } catch (error) { res.status(500).json({ message: 'Erreur import', error: error.message }); }
 });
 
