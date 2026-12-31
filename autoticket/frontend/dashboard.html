@@ -109,7 +109,7 @@
       <li onclick="window.location.href='faq.html'"><span class="icon">❓</span> FAQ & aide</li>
       <li onclick="window.location.href='ventes.html'"><span class="icon">📈</span> Ventes</li>
       <li onclick="showTab('forfaits')"><span class="icon">📦</span> Forfaits</li>
-      <li onclick="showTab('tickets')"><span class="icon">🎫</span> Tickets</li>
+      <li onclick="setTicketFilter('',null)"><span class="icon">🎫</span> Tickets</li>
       <li onclick="showTab('retrait')"><span class="icon">💰</span> Retraits</li>
       <li onclick="showTab('airtel')"><span class="icon">📱</span> Paiement Airtel</li>
       <li onclick="window.location.href='parametres.html'"><span class="icon">⚙️</span> Paramètres</li>
@@ -139,7 +139,7 @@
       <div class="balance-card"><div class="label">📊 Mon abonnement</div><div class="value green" id="sub-status-text">✅ Actif</div><div class="sub" id="sub-days-text">Prochain renouvellement : --</div><button class="btn" style="background:#2c3e50;" onclick="window.location.href='abonnement.html'">🔄 Gérer</button></div>
       <div class="balance-card commission"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;"><div><div class="label">💰 Commission AutoTicket (0%) - Aucune commission</div><div class="value" id="total-commission" style="font-size:24px;">0 FCFA</div><div class="sub">Total prélevé : 0 F</div></div><div style="text-align:right;"><div class="label">📊 Retraits</div><div style="font-size:24px;font-weight:700;color:#1a1a2e;" id="withdrawal-count">0</div></div></div><div style="font-size:12px;color:#7f8c8d;">⚡ Aucune commission sur vos ventes - 0%</div></div>
     </div>
-    <div class="table-wrap" id="tab-overview"><h3>📋 Forfaits actifs</h3><div id="products-table-container"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun forfait</p></div></div>
+    <div class="table-wrap" id="tab-overview"><h3>📋 Forfaits actifs (clique sur un forfait pour voir ses tickets)</h3><div id="products-table-container"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun forfait</p></div></div>
     <div class="table-wrap" id="tab-affiche-qr" style="display:none;">
       <h3>🖼️ Mon affiche QR</h3>
       <p style="color:#7f8c8d;font-size:14px;margin-bottom:12px;">Téléchargez ou imprimez cette affiche pour que vos clients puissent scanner le QR code et acheter un ticket.</p>
@@ -153,7 +153,7 @@
     <div class="table-wrap" id="tab-faq" style="display:none;"><h3>❓ FAQ & aide</h3><div class="faq-item"><div class="question">Comment acheter un ticket ?</div><div class="answer">Scanne le QR, choisis ton forfait, paie par Mobile Money et reçois ton code.</div></div><div class="faq-item"><div class="question">Comment utiliser mon ticket ?</div><div class="answer">Saisissez le code reçu sur le portail captif du WiFi.</div></div><div class="faq-item"><div class="question">Que faire en cas de problème ?</div><div class="answer">Contacte-nous sur WhatsApp : +227 96 72 42 57, du lundi au samedi 8h - 18h.</div></div><button class="btn btn-primary" onclick="window.location.href='faq.html'">❓ Ouvrir la FAQ complète</button></div>
     <div class="table-wrap" id="tab-ventes" style="display:none;"><h3>📈 Historique des ventes</h3><div id="ventes-list"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucune vente</p></div><button class="btn btn-secondary" onclick="window.location.href='ventes.html'">📈 Ouvrir la page Ventes complète</button></div>
     <div class="table-wrap" id="tab-forfaits" style="display:none;">
-      <h3>📦 Gérer mes forfaits</h3><div id="products-list"></div>
+      <h3>📦 Gérer mes forfaits (clique sur un forfait pour voir ses tickets)</h3><div id="products-list"></div>
       <h4>➕ Ajouter un forfait</h4>
       <div class="form-group"><label>Zone WiFi</label><select id="product-zone"><option value="">Sélectionner une zone</option></select></div>
       <div class="form-group"><label>Nom</label><input type="text" id="product-name" placeholder="24h, 12h..."></div>
@@ -170,7 +170,7 @@
         <div style="margin-top:12px;font-size:12px;color:#7f8c8d;background:#fef9f0;padding:10px;border-radius:8px;">⚡ Petit lot de test recommandé avant l'importation complète. Les codes en double seront ignorés.</div>
       </div>
       <div style="margin-top: 12px;"><div class="form-group"><label>Zone associée</label><select id="ticket-zone-select"><option value="">Sélectionner une zone</option></select></div><div class="form-group"><label>Forfait associé</label><select id="ticket-product-select"><option value="">Sélectionner un forfait</option></select></div></div>
-      <hr style="margin:16px 0;border:none;border-top:1px solid #e9ecef;"><h4>📋 Tickets disponibles</h4><div id="tickets-list" style="max-height:200px;overflow-y:auto;background:#f8f9fa;border-radius:10px;padding:8px;"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket</p></div>
+      <hr style="margin:16px 0;border:none;border-top:1px solid #e9ecef;"><h4 id="tickets-title">📋 Tickets disponibles</h4><div id="ticket-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"></div><div id="tickets-list" style="max-height:400px;overflow-y:auto;background:#f8f9fa;border-radius:10px;padding:8px;"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket</p></div>
     </div>
     <div class="table-wrap" id="tab-retrait" style="display:none;"><h3>💰 Retirer mes fonds</h3><p style="color:#7f8c8d;font-size:13px;margin-bottom:12px;">Aucune commission - 0%. Montant minimum 1 000 FCFA.</p><div class="form-group"><label>Montant (FCFA)</label><input type="number" id="withdraw-amount" placeholder="1000 minimum"></div><div class="form-group"><label>Numéro Mobile Money</label><input type="tel" id="withdraw-phone" placeholder="98765432"></div><div class="form-group"><label>Méthode</label><select id="withdraw-method"><option value="airtelmoney">Airtel Money</option><option value="orangemoney">Orange Money</option><option value="moov">Moov Flooz</option><option value="mynita">MyNita</option><option value="amanata">AmanaTa</option></select></div><button class="btn btn-success" id="withdraw-btn">📤 Demander le retrait</button></div>
     <div class="table-wrap" id="tab-airtel" style="display:none;">
@@ -192,7 +192,7 @@
     </div>
     <div class="table-wrap" id="tab-mikrotik-config" style="display:none;">
       <h3>🛜 Configuration MikroTik (Walled Garden)</h3>
-      <p style="color:#7f8c8d;font-size:14px;margin-bottom:16px;">Autorisez l'accès gratuit à AutoTicket pour permettre à vos clients d'acheter des forfaits même sans connexion active.</p>
+      <p style="color:#7f8c88d;font-size:14px;margin-bottom:16px;">Autorisez l'accès gratuit à AutoTicket pour permettre à vos clients d'acheter des forfaits même sans connexion active.</p>
       <div style="background:#fef9f0;border-radius:12px;padding:16px;margin-bottom:20px;border:1px solid #f7dc6f;"><h4>🔗 Lien du portail d'achat</h4><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;"><select id="zone-link-select" style="padding:10px 16px;border:2px solid #e0e4e8;border-radius:12px;font-size:14px;background:#fafbfc;min-width:200px;"><option value="">Sélectionner une zone</option></select><button class="btn btn-primary" onclick="generateZoneLink()" style="width:auto;padding:8px 24px;">🔗 Générer le lien</button></div><div id="zone-link-result" style="margin-top:12px;padding:12px;background:white;border-radius:8px;border:1px solid #e9ecef;display:none;"><div style="font-size:13px;color:#7f8c8d;">Lien direct de la zone :</div><div style="font-size:16px;font-weight:600;color:#e67e22;word-break:break-all;" id="zone-link-display"></div><button class="btn btn-sm" onclick="copyZoneLink()" style="width:auto;background:#2c3e50;color:white;">📋 Copier</button></div></div>
       <div class="script-container"><div style="display:flex;justify-content:space-between;"><h4 style="color:#e67e22;">📜 Script MikroTik - Walled Garden</h4><div style="display:flex;gap:8px;"><button class="btn btn-sm" onclick="copyScript()" style="width:auto;background:#27ae60;color:white;">📋 Copier</button><button class="btn btn-sm" onclick="downloadScript()" style="width:auto;background:#3498db;color:white;">⬇️ Télécharger</button></div></div><pre id="mikrotik-script">/ip hotspot walled-garden remove [find comment~"AutoTicket|iPay|autoticket-ne"]
 /ip hotspot walled-garden add dst-host="autoticket-maradi.vercel.app" action=allow comment="AutoTicket Site"
@@ -236,6 +236,7 @@
   let activeZoneId = localStorage.getItem('activeZoneId') || '';
   let CACHED_ZONES = [];
   let CACHED_PRODUCTS = [];
+  let TICKET_FILTER = { productId: '', price: null };
   function formatPrice(amount) { return Number(amount || 0).toLocaleString() + ' FCFA'; }
   function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function authHeaders() {
@@ -308,13 +309,14 @@
     const select = document.getElementById('zone-select');
     activeZoneId = select.value;
     localStorage.setItem('activeZoneId', activeZoneId);
+    TICKET_FILTER = { productId: '', price: null };
     const selectedText = select.options[select.selectedIndex]?.text || 'Aucune';
     document.getElementById('active-zone-name').textContent = selectedText.split(' - ')[0] || 'Aucune';
     const pz = document.getElementById('product-zone'); if (pz) pz.value = activeZoneId;
     const tz = document.getElementById('ticket-zone-select'); if (tz) tz.value = activeZoneId;
-    updateQR(); loadTickets(); loadStats(); loadProducts();
+    updateQR(); loadProducts().then(() => loadTickets()); loadStats();
   }
-  function refreshZone() { loadZones().then(() => { loadTickets(); loadStats(); loadProducts(); }); }
+  function refreshZone() { loadZones().then(() => { loadProducts().then(() => loadTickets()); loadStats(); }); }
   function openAddZone() { document.getElementById('add-zone-modal').classList.add('open'); }
   function closeAddZone() { document.getElementById('add-zone-modal').classList.remove('open'); }
   async function submitAddZone() {
@@ -336,22 +338,35 @@
       } else alert("❌ Erreur: " + (result.message || 'Erreur'));
     } catch(e) { alert("Erreur: " + e.message); }
   }
+  function setTicketFilter(productId, price) {
+    TICKET_FILTER = { productId: productId || '', price: price || null };
+    showTab('tickets');
+  }
   async function loadTickets() {
     try {
       const result = await apiCall('/tickets/' + USER_ID, 'GET');
       let tickets = result.tickets || (Array.isArray(result) ? result : []);
-          if (activeZoneId) tickets = tickets.filter(t => String(t.zoneId) === String(activeZoneId));
+      if (activeZoneId) tickets = tickets.filter(t => String(t.zoneId) === String(activeZoneId));
+      if (TICKET_FILTER.productId) {
+        tickets = tickets.filter(t => String(t.productId) === String(TICKET_FILTER.productId) || (!t.productId && Number(t.price) === Number(TICKET_FILTER.price)));
+      }
+      const title = document.getElementById('tickets-title');
+      if (title) title.textContent = TICKET_FILTER.productId ? ('🎫 Tickets ' + TICKET_FILTER.price + ' FCFA : ' + tickets.length) : ('📋 Tickets disponibles : ' + tickets.length);
       const container = document.getElementById('tickets-list'); container.innerHTML = '';
-      if (!tickets || tickets.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket pour cette zone</p>'; return; }
+      if (!tickets || tickets.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket pour ce forfait</p>'; return; }
       const table = document.createElement('table');
-      table.innerHTML = '<thead><tr><th>Code</th><th>Username</th><th>Statut</th></tr></thead><tbody>' + tickets.map(t => '<tr><td><strong>' + escapeHtml(t.code) + '</strong></td><td>' + escapeHtml(t.username || t.code) + '</td><td><span class="status ' + (t.etat === 'disponible' ? 'active' : 'inactive') + '">' + escapeHtml(t.etat || 'disponible') + '</span></td></tr>').join('') + '</tbody>';
+      table.innerHTML = '<thead><tr><th>Code</th><th>Username</th><th>Prix</th><th>Statut</th></tr></thead><tbody>' + tickets.map(t => {
+        const prod = CACHED_PRODUCTS.find(p => String(p._id) === String(t.productId));
+        const prix = prod ? prod.price : (t.price || '-');
+        return '<tr><td><strong>' + escapeHtml(t.code) + '</strong></td><td>' + escapeHtml(t.username || t.code) + '</td><td>' + prix + ' FCFA</td><td><span class="status ' + (t.etat === 'disponible' ? 'active' : 'inactive') + '">' + escapeHtml(t.etat || 'disponible') + '</span></td></tr>';
+      }).join('') + '</tbody>';
       container.appendChild(table);
     } catch (error) { console.error('Erreur tickets:', error); }
   }
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('pdf-file-input');
   if (dropzone) dropzone.addEventListener('click', () => fileInput.click());
-  if (fileInput) fileInput.addEventListener('change', function() { if (this.files && this.files[0]) { document.querySelector('#dropzone span').textContent = '📄 ' + this.files[0].name; document.getElementById('pdf-preview').style.display = 'block'; document.getElementById('codes-list').textContent = 'Fichier : ' + this.files[0].name + ' — prêt à importer.'; } });
+  if (fileInput) fileInput.addEventListener('change', function() { if (this.files && this.files[0]) { document.querySelector('#dropzone span').textContent = '📄 ' + this.files[0].name; document.getElementById('pdf-preview').style.display = 'block'; document.getElementById('codes-list').textContent = 'Fichier : ' + this.files[0].name + ' - prêt à importer.'; } });
   document.getElementById('import-pdf-btn').onclick = async function() {
     const file = fileInput.files[0];
     const zoneId = document.getElementById('ticket-zone-select').value;
@@ -381,7 +396,7 @@
   }
   async function loadStats() {
     try {
-          const stats = await apiCall('/stats/' + USER_ID + '?zoneId=' + activeZoneId, 'GET');
+      const stats = await apiCall('/stats/' + USER_ID + '?zoneId=' + activeZoneId, 'GET');
       document.getElementById('stat-balance').textContent = formatPrice(stats.balance || 0);
       document.getElementById('balance-display').textContent = formatPrice(stats.balance || 0);
       document.getElementById('stat-tickets').textContent = stats.availableTickets || 0;
@@ -417,7 +432,7 @@
   }
   async function loadProducts() {
     try {
-          let products = await apiCall('/products/' + USER_ID + '?zoneId=' + activeZoneId, 'GET');
+      let products = await apiCall('/products/' + USER_ID + '?zoneId=' + activeZoneId, 'GET');
       if (!Array.isArray(products)) products = [];
       const seen = new Set();
       products = products.filter(p => { if (seen.has(String(p._id))) return false; seen.add(String(p._id)); return true; });
@@ -428,12 +443,13 @@
       if (products.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;">Aucun forfait.</p>'; tableContainer.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun forfait</p>'; }
       else {
         let html = '<table><thead><tr><th>Nom</th><th>Prix</th><th>Durée</th><th>Statut</th></tr></thead><tbody>';
-        products.forEach(p => { html += '<tr><td><strong>' + escapeHtml(p.name) + '</strong></td><td>' + formatPrice(p.price) + '</td><td>' + escapeHtml(p.duration) + '</td><td><span class="status active">Actif</span></td></tr>'; });
+        products.forEach(p => { html += '<tr onclick="setTicketFilter(\'' + p._id + '\',' + p.price + ')" style="cursor:pointer;" title="Voir les tickets de ce forfait"><td><strong>' + escapeHtml(p.name) + '</strong></td><td>' + formatPrice(p.price) + '</td><td>' + escapeHtml(p.duration) + '</td><td><span class="status active">Actif</span> 🎫</td></tr>'; });
         html += '</tbody></table>';
         tableContainer.innerHTML = html;
         products.forEach(p => {
-          const div = document.createElement('div'); div.className = 'card';
-          div.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>' + escapeHtml(p.name) + '</strong> - ' + formatPrice(p.price) + '<div style="font-size:12px;color:#7f8c8d;">' + escapeHtml(p.duration) + '</div></div><button class="btn btn-danger btn-sm" onclick="deleteProduct(\'' + p._id + '\')">🗑️</button></div>';
+          const div = document.createElement('div'); div.className = 'card'; div.style.cursor = 'pointer';
+          div.onclick = function() { setTicketFilter(p._id, p.price); };
+          div.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>' + escapeHtml(p.name) + '</strong> - ' + formatPrice(p.price) + ' 🎫<div style="font-size:12px;color:#7f8c8d;">' + escapeHtml(p.duration) + ' - clique pour voir les tickets</div></div><button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteProduct(\'' + p._id + '\')">🗑️</button></div>';
           container.appendChild(div);
         });
       }
@@ -441,6 +457,8 @@
       if (prodSel) {
         prodSel.innerHTML = '<option value="">Sélectionner un forfait</option>' + products.map(p => `<option value="${p._id}">${escapeHtml(p.name)} - ${p.price} FCFA</option>`).join('');
       }
+      const tf = document.getElementById('ticket-filters');
+      if (tf) tf.innerHTML = '<button class="btn btn-sm" style="width:auto;background:#2c3e50;color:white;" onclick="setTicketFilter(\'\',null)">Tous</button>' + products.map(p => '<button class="btn btn-sm" style="width:auto;background:#e67e22;color:white;" onclick="setTicketFilter(\'' + p._id + '\',' + p.price + ')">' + p.price + ' FCFA</button>').join('');
       document.getElementById('stat-products').textContent = products.length;
     } catch (error) { console.error('Erreur forfaits:', error); }
   }
