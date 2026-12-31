@@ -197,8 +197,8 @@ async function livrerTicket(order) {
   }
   const mkUser = ticket.username || ticket.code;
   const mkPass = ticket.password || '123456';
-  await createMikrotikUser(order.userId, mkUser, mkPass, order.zoneId);
-  return locked;
+ try { await createMikrotikUser(order.userId, mkUser, mkPass, order.zoneId); } catch(e) { console.log('MikroTik ignore:', e.message); }  return order;
+ 
 }
 
 async function confirmerCommande(order) {
