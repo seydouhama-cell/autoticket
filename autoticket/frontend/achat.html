@@ -36,6 +36,7 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 .airtel-amount{font-size:34px;font-weight:800;color:#d35400;margin:8px 0}
 .airtel-number{font-size:26px;font-weight:800;letter-spacing:2px;margin:8px 0}
 .airtel-warn{background:#fadbd8;color:#922b21;border-radius:10px;padding:10px;font-size:14px;font-weight:600;margin-top:12px}
+.step-label{font-size:16px;font-weight:700;margin-top:6px}
 </style>
 </head>
 <body>
@@ -64,13 +65,20 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 <div id="step-airtel" class="hidden">
 <h2>📱 Paiement Airtel Money</h2><br>
 <div class="airtel-box">
-<p>Envoyez exactement ce montant :</p>
-<div class="airtel-amount" id="airtel-amount">--- FCFA</div>
-<p>Au numéro Airtel Money :</p>
+<p class="step-label">Étape 1 : Copiez le numéro</p>
 <div class="airtel-number" id="airtel-number">--------</div>
+<button class="btn btn-primary" onclick="copyText(document.getElementById('airtel-number').textContent.trim(),'Numéro copié')">📋 Copier le numéro</button>
+<br>
+<p class="step-label">Étape 2 : Copiez le montant exact</p>
+<div class="airtel-amount" id="airtel-amount">--- FCFA</div>
+<button class="btn btn-primary" onclick="copyText(document.getElementById('airtel-amount').dataset.raw,'Montant copié')">📋 Copier le montant</button>
 <div class="airtel-warn">⚠️ Ne changez pas le montant, même de 1 FCFA.<br>C'est ce montant exact qui reconnaît votre paiement.</div>
 </div>
-<p style="text-align:center;font-size:14px;color:#7f8c8d">Après l'envoi, restez sur cette page.<br>Votre ticket arrivera automatiquement ici.</p>
+<p class="step-label" style="text-align:center">Étape 3 : Ouvrez Airtel Money et envoyez l'argent au numéro copié</p>
+<br>
+<a class="btn btn-success" href="tel:*436%23" style="font-size:18px;padding:16px">📞 Ouvrir Airtel Money (*436#)</a>
+<br>
+<p style="text-align:center;font-size:14px;color:#7f8c8d">Après l'envoi, revenez sur cette page.<br>Votre ticket arrivera automatiquement ici.</p>
 <p id="airtel-waiting" style="text-align:center;padding:16px;font-weight:600">⏳ En attente de votre paiement...</p>
 </div>
 <div id="step-loading" class="hidden"><p id="loading-text" style="text-align:center;padding:30px">⏳ Confirmation du paiement...</p></div>
@@ -90,6 +98,10 @@ let isPaying=false;
 let lastTicketCode='';
 
 function showMessage(m,t){const a=document.getElementById('alert');a.className='alert alert-'+t;a.textContent=m;setTimeout(()=>{a.innerHTML='';a.className='';},8000)}
+function copyText(txt,msg){
+  if(!txt){alert('Rien à copier');return;}
+  navigator.clipboard.writeText(txt).then(()=>alert('✅ '+msg+' : '+txt)).catch(()=>alert(txt));
+}
 function normalizePhone(raw){
   let p = String(raw||'').replace(/[\s\-\(\)]/g,'');
   if(p.startsWith('+227')) return p;
@@ -264,6 +276,7 @@ async function initiateAirtel(){
     if(res.success===false) throw new Error(res.message||'Paiement non créé');
     if(!res.orderId) throw new Error('Paiement créé mais sans orderId');
     document.getElementById('airtel-amount').textContent = Number(res.amountToPay).toLocaleString()+' FCFA';
+    document.getElementById('airtel-amount').dataset.raw = String(res.amountToPay);
     document.getElementById('airtel-number').textContent = res.receiverNumber;
     document.getElementById('step-loading').classList.add('hidden');
     document.getElementById('step-airtel').classList.remove('hidden');
