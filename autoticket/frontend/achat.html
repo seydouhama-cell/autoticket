@@ -29,8 +29,6 @@ h1{font-size:24px;text-align:center;margin-bottom:8px}
 .footer{text-align:center;margin-top:20px;padding-top:16px;border-top:1px solid #e9ecef;font-size:13px;color:#7f8c8d}
 .form-group{margin-bottom:16px}label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
 input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;font-size:16px}
-.payment-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
-.payment-buttons .btn{padding:12px;font-size:14px;color:white}
 .summary{background:#fef9f0;border:1px solid #f7dc6f;border-radius:12px;padding:12px;margin-bottom:16px;font-size:14px}
 .airtel-box{background:#fdf2e9;border:2px solid #e67e22;border-radius:14px;padding:18px;text-align:center;margin-bottom:16px}
 .airtel-amount{font-size:34px;font-weight:800;color:#d35400;margin:8px 0}
@@ -53,13 +51,7 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 <h2>💳 Paiement</h2><br>
 <div class="summary" id="payment-summary"></div>
 <div class="form-group"><label>Numéro de téléphone</label><input type="tel" id="customer-phone" placeholder="Ex: 96724257"></div>
-<div class="payment-buttons">
-<button class="btn" style="background:#e67e22" onclick="initiateAirtel()">📱 Airtel Money</button>
-<button class="btn" style="background:#f39c12" onclick="initiatePayment('orangemoney')">📱 Orange Money</button>
-<button class="btn" style="background:#8e44ad" onclick="initiatePayment('moov')">📱 Moov Flooz</button>
-<button class="btn" style="background:#2ecc71" onclick="initiatePayment('amanata')">📱 AmanaTa</button>
-<button class="btn" style="background:#3498db;grid-column:span 2" onclick="initiatePayment('mynita')">📱 MyNita</button>
-</div>
+<button class="btn" style="background:#e67e22;color:white;font-size:18px;padding:16px;margin-bottom:16px" onclick="initiateAirtel()">📱 Payer avec Airtel Money</button>
 <button class="btn btn-outline" id="back-btn">← Retour</button>
 </div>
 <div id="step-airtel" class="hidden">
@@ -83,7 +75,7 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 </div>
 <div id="step-loading" class="hidden"><p id="loading-text" style="text-align:center;padding:30px">⏳ Confirmation du paiement...</p></div>
 <div id="step-success" class="hidden" style="text-align:center"><h2>✅ Ticket reçu !</h2><div id="ticket-code">WIFI-XXXX</div><p style="font-size:13px;color:#7f8c8d;margin:10px 0">Paiement confirmé<br>Entrez ces identifiants dans la page WiFi</p><button class="btn btn-success" id="copy-btn" style="margin-bottom:10px">📋 Copier le code</button><button class="btn btn-success" id="reset-btn">🔁 Nouvel achat</button></div>
-<div class="footer"><p>🔒 Paiement sécurisé - Mobile Money</p></div>
+<div class="footer"><p>🔒 Paiement sécurisé - Airtel Money</p></div>
 </div>
 <script>
 const API_URL='https://autoticket-backend-ktsj.onrender.com/api';
