@@ -1,323 +1,913 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Acheter un ticket WiFi 🇳🇪</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Segoe UI',Tahoma,sans-serif;background:#f5f7fa;padding:20px}
-.container{max-width:480px;margin:0 auto;background:white;border-radius:20px;padding:24px 20px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
-h1{font-size:24px;text-align:center;margin-bottom:8px}
-.subtitle{text-align:center;color:#7f8c8d;font-size:14px;margin-bottom:24px}
-.btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;text-align:center;text-decoration:none}
-.btn-primary{background:#e67e22;color:white}
-.btn-success{background:#27ae60;color:white}
-.btn-outline{background:transparent;color:#e67e22;border:2px solid #e67e22}
-.btn-danger{background:#e74c3c;color:white}
-.card{background:#f8f9fa;border-radius:14px;padding:16px;margin-bottom:12px;border:1px solid #e9ecef;cursor:pointer}
-.card.selected{border-color:#27ae60;background:#f0fff4}
-.card-title{font-weight:700;font-size:17px}
-.card-price{font-size:20px;font-weight:700;color:#e67e22}
-.card-sub{color:#7f8c8d;font-size:13px}
-.alert{padding:12px 16px;border-radius:12px;margin-bottom:16px;font-size:14px}
-.alert-error{background:#fadbd8;color:#922b21}
-.alert-info{background:#d6eaf8;color:#1a5276}
-.alert-success{background:#d5f5e3;color:#1a7a42}
-.hidden{display:none}
-#ticket-code{background:#1a1a2e;color:#27ae60;padding:20px;border-radius:14px;font-size:20px;font-family:monospace;text-align:center;letter-spacing:1px;margin:16px 0;word-break:break-all;line-height:1.6}
-.footer{text-align:center;margin-top:20px;padding-top:16px;border-top:1px solid #e9ecef;font-size:13px;color:#7f8c8d}
-.form-group{margin-bottom:16px}label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
-input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;font-size:16px}
-.summary{background:#fef9f0;border:1px solid #f7dc6f;border-radius:12px;padding:12px;margin-bottom:16px;font-size:14px}
-.airtel-box{background:#fdf2e9;border:2px solid #e67e22;border-radius:14px;padding:18px;text-align:center;margin-bottom:16px}
-.airtel-amount{font-size:34px;font-weight:800;color:#d35400;margin:8px 0}
-.airtel-number{font-size:26px;font-weight:800;letter-spacing:2px;margin:8px 0}
-.airtel-warn{background:#fadbd8;color:#922b21;border-radius:10px;padding:10px;font-size:14px;font-weight:600;margin-top:12px}
-.step-label{font-size:16px;font-weight:700;margin-top:6px}
-</style>
-</head>
-<body>
-<div class="container">
-<h1>🛜 Ticket WiFi</h1>
-<p class="subtitle" id="zone-subtitle">Achetez votre accès Internet en 1 minute</p>
-<div id="alert"></div>
-<div id="step-products">
-<h2>📶 Choisissez votre forfait</h2><br>
-<div id="products-list"><p>⏳ Chargement...</p></div>
-<button class="btn btn-danger" id="refresh-btn" style="margin-top:12px">🔄 Réessayer</button>
-</div>
-<div id="step-payment" class="hidden">
-<h2>💳 Paiement</h2><br>
-<div class="summary" id="payment-summary"></div>
-<div class="form-group"><label>Numéro de téléphone</label><input type="tel" id="customer-phone" placeholder="Ex: 96724257"></div>
-<button class="btn" style="background:#e67e22;color:white;font-size:18px;padding:16px;margin-bottom:16px" onclick="initiateAirtel()">📱 Payer avec Airtel Money</button>
-<button class="btn btn-outline" id="back-btn">← Retour</button>
-</div>
-<div id="step-airtel" class="hidden">
-<h2>📱 Paiement Airtel Money</h2><br>
-<div class="airtel-box">
-<p class="step-label">Étape 1 : Copiez le numéro</p>
-<div class="airtel-number" id="airtel-number">--------</div>
-<button class="btn btn-primary" onclick="copyText(document.getElementById('airtel-number').textContent.trim(),'Numéro copié')">📋 Copier le numéro</button>
-<br>
-<p class="step-label">Étape 2 : Copiez le montant exact</p>
-<div class="airtel-amount" id="airtel-amount">--- FCFA</div>
-<button class="btn btn-primary" onclick="copyText(document.getElementById('airtel-amount').dataset.raw,'Montant copié')">📋 Copier le montant</button>
-<div class="airtel-warn">⚠️ Ne changez pas le montant, même de 1 FCFA.<br>C'est ce montant exact qui reconnaît votre paiement.</div>
-</div>
-<p class="step-label" style="text-align:center">Étape 3 : Ouvrez Airtel Money et envoyez l'argent au numéro copié</p>
-<br>
-<a class="btn btn-success" href="tel:*436%23" style="font-size:18px;padding:16px">📞 Ouvrir Airtel Money (*436#)</a>
-<br>
-<p style="text-align:center;font-size:14px;color:#7f8c8d">Après l'envoi, revenez sur cette page.<br>Votre ticket arrivera automatiquement ici.</p>
-<p id="airtel-waiting" style="text-align:center;padding:16px;font-weight:600">⏳ En attente de votre paiement...</p>
-</div>
-<div id="step-loading" class="hidden"><p id="loading-text" style="text-align:center;padding:30px">⏳ Confirmation du paiement...</p></div>
-<div id="step-success" class="hidden" style="text-align:center"><h2>✅ Ticket reçu !</h2><div id="ticket-code">WIFI-XXXX</div><p style="font-size:13px;color:#7f8c8d;margin:10px 0">Paiement confirmé<br>Entrez ces identifiants dans la page WiFi</p><button class="btn btn-success" id="copy-btn" style="margin-bottom:10px">📋 Copier le code</button><button class="btn btn-success" id="reset-btn">🔁 Nouvel achat</button></div>
-<div class="footer"><p>🔒 Paiement sécurisé - Airtel Money</p></div>
-</div>
-<script>
-const API_URL='https://autoticket-backend-ktsj.onrender.com/api';
-const params=new URLSearchParams(window.location.search);
-const ZONE_ID=params.get('zone')||params.get('zoneId')||'';
-let USER_ID=params.get('user')||params.get('userId')||'';
-const RETURN_ORDER_ID=params.get('orderId')||params.get('order_id')||'';
-let selectedProductId=null;
-let selectedProduct=null;
-let zoneInfo=null;
-let isPaying=false;
-let lastTicketCode='';
+// =============================================
+// AUTOTICKET - SERVEUR AVEC PMAFRIK + AIRTEL SMS
+// Niger - VERSION FINALE CORRIGEE
+// 0% COMMISSION - 15 JOURS D'ESSAI
+// =============================================
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const axios = require('axios');
+const crypto = require('crypto');
+const multer = require('multer');
+const pdfParse = require('pdf-parse');
+require('dotenv').config();
 
-function showMessage(m,t){const a=document.getElementById('alert');a.className='alert alert-'+t;a.textContent=m;setTimeout(()=>{a.innerHTML='';a.className='';},8000)}
-function copyText(txt,msg){
-  if(!txt){alert('Rien à copier');return;}
-  navigator.clipboard.writeText(txt).then(()=>alert('✅ '+msg+' : '+txt)).catch(()=>alert(txt));
+const app = express();
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE-MOI-SUR-RENDER-SECRET-TRES-LONG';
+
+const MONGODB_URI = process.env.MONGODB_URI;
+if (!MONGODB_URI) {
+  console.error('MONGODB_URI manquant');
+  process.exit(1);
 }
-function normalizePhone(raw){
-  let p = String(raw||'').replace(/[\s\-\(\)]/g,'');
-  if(p.startsWith('+227')) return p;
-  if(p.startsWith('227') && p.length===11) return '+'+p;
-  if(p.length===8) return '+227'+p;
-  return p;
-}
-async function apiCall(endpoint,method,data){
-  const o={method:method||'GET',headers:{'Content-Type':'application/json'}};
-  if(data) o.body=JSON.stringify(data);
-  console.log('📡',API_URL+endpoint);
-  const r=await fetch(API_URL+endpoint,o);
-  const text=await r.text();
-  let json={};
-  try{ json=JSON.parse(text); }catch(e){ json={message:text}; }
-  if(!r.ok) throw new Error(json.message || ('Erreur '+r.status));
-  return json;
+mongoose.connect(MONGODB_URI, {
+  serverSelectionTimeoutMS: 30000,
+  socketTimeoutMS: 45000,
+  connectTimeoutMS: 30000
+})
+.then(() => console.log('Connecté à MongoDB Atlas'))
+.catch(err => console.log('Erreur MongoDB:', err.message));
+
+const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://autoticket-maradi.vercel.app').replace(/\/$/, '');
+const BACKEND_URL = (process.env.BACKEND_URL || 'https://autoticket-backend-ktsj.onrender.com').replace(/\/$/, '');
+app.use(cors({
+  origin: ['https://autoticket-maradi.vercel.app', 'https://autoticket-pi.vercel.app', FRONTEND_URL, BACKEND_URL, 'http://localhost:5500', 'http://127.0.0.1:5500'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'x-pmaafrik-signature', 'x-signature', 'x-pma-signature', 'x-sms-secret'],
+  credentials: true
+}));
+app.use(express.json({
+  verify: (req, res, buf) => { req.rawBody = buf; }
+}));
+app.use(express.urlencoded({ extended: true }));
+
+const mikrotikRoutes = require('./mikrotik/routes');
+app.use('/api/mikrotik', mikrotikRoutes);
+
+const PMA_BASE_URL = (process.env.PMA_BASE_URL || 'https://europe-west1-paiementmobileafrik.cloudfunctions.net/api').replace(/\/$/, '');
+const PMA_PUBLIC_KEY = process.env.PMA_PUBLIC_KEY || '';
+const PMA_SECRET = process.env.PMA_SECRET || '';
+if (!PMA_PUBLIC_KEY || !PMA_SECRET) console.warn('Clés PMAfrik manquantes');
+
+const storage = multer.memoryStorage();
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === 'application/pdf') cb(null, true);
+    else cb(new Error('Seuls les fichiers PDF sont acceptés'), false);
+  }
+});
+
+const User = require('./models/user');
+const Product = require('./models/product');
+const Ticket = require('./models/ticket');
+const Order = require('./models/order');
+const Withdrawal = require('./models/withdrawal');
+const Subscription = require('./models/subscription');
+const Zone = require('./models/zone');
+const Profile = require('./models/profile');
+
+const TicketsService = require('./mikrotik/tickets.service');
+const RouterOSService = require('./mikrotik/routeros.service');
+
+function zoneFilterForUser(userId) {
+  return { $or: [{ userId: userId }, { ownerId: userId }, { owner: userId }] };
 }
 
-async function loadZoneInfo(){
-  if(!ZONE_ID) return false;
-  const tries = [`/zones/${ZONE_ID}`, `/mikrotik/zone/${ZONE_ID}`];
-  for(const ep of tries){
-    try{
-      const res = await apiCall(ep,'GET');
-      let z = res.zone || res.data || res;
-      if(Array.isArray(z)) z = z.find(x => String(x._id) === String(ZONE_ID)) || z[0];
-      if(Array.isArray(res)) z = res.find(x => String(x._id) === String(ZONE_ID)) || res[0];
-      if(z && (z._id || z.nom || z.name)){
-        zoneInfo = z;
-        USER_ID = z.userId || z.ownerId || z.owner || z.sellerId || (z.user && z.user._id) || USER_ID;
-        if (typeof USER_ID === 'object' && USER_ID && USER_ID._id) USER_ID = USER_ID._id;
-        USER_ID = String(USER_ID || '');
-        const zoneName = z.nom || z.name || '';
-        if(zoneName) document.getElementById('zone-subtitle').textContent = 'Zone : ' + zoneName + ' • Achetez votre accès en 1 minute';
-        console.log('✅ Zone trouvée via', ep, 'vendeur=', USER_ID);
-        return true;
-      }
-    }catch(e){ console.log('❌ Essai', ep, e.message); }
-  }
-  return false;
+function cleanZone(z) {
+  if (!z) return z;
+  const o = z.toObject ? z.toObject() : { ...z };
+  delete o.password;
+  delete o.passwordEncrypt;
+  delete o.routerPassword;
+  delete o.routerPass;
+  return o;
 }
 
-async function loadProducts(){
-  const c=document.getElementById('products-list');
-  c.innerHTML='<p>⏳ Chargement...</p>';
-  const savedOrder = localStorage.getItem('autoticket_orderId');
-  if(RETURN_ORDER_ID){ checkReturnOrder(RETURN_ORDER_ID); return; }
-  if(savedOrder && !ZONE_ID){
-    checkReturnOrder(savedOrder);
-    return;
+function auth(req, res, next) {
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.replace('Bearer ', '');
+    if (!token) return next();
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.authUserId = decoded.id;
+    next();
+  } catch (e) {
+    return res.status(401).json({ message: 'Token invalide' });
   }
-  if(!ZONE_ID){c.innerHTML='<div class="alert alert-info">📭 Lien invalide, pas de zone. Scannez le nouveau QR depuis le dashboard.</div>';return;}
-  const ok = await loadZoneInfo();
-  if(!ok || !USER_ID){
-    c.innerHTML='<div class="alert alert-error">❌ Zone introuvable. Scanne le nouveau QR depuis le dashboard.</div>';
-    return;
+}
+function requireAuth(req, res, next) {
+  if (!req.authUserId) return res.status(401).json({ message: 'Connexion requise' });
+  next();
+}
+function requireAdmin(req, res, next) {
+  if (!process.env.ADMIN_KEY || req.headers['x-admin-key'] !== process.env.ADMIN_KEY) {
+    return res.status(403).json({ message: 'Accès admin refusé' });
   }
-  try{
-    let products = [];
-    try{
-      const res = await apiCall(`/products/by-zone/${ZONE_ID}`,'GET');
-      products = Array.isArray(res)?res:(res.forfaits||res.products||res.data||[]);
-    }catch(e){ console.log('by-zone échoué, on essaie par vendeur', e.message); }
-    if(!products || products.length===0){
-      if(USER_ID){
-        try{
-          const res2 = await apiCall(`/products/${USER_ID}`,'GET');
-          products = Array.isArray(res2)?res2:(res2.products||res2.data||[]);
-        }catch(e){ console.log('products par vendeur échoué', e.message); }
-      }
+  next();
+}
+
+function pmaHeaders() {
+  return { 'Content-Type': 'application/json', 'X-API-Key': PMA_PUBLIC_KEY, 'Authorization': `Bearer ${PMA_SECRET}` };
+}
+
+async function verifierStatutPMA(transactionId) {
+  const r = await axios.get(`${PMA_BASE_URL}/v1/payments/${transactionId}`, {
+    headers: pmaHeaders(),
+    timeout: 15000
+  });
+  return r.data;
+}
+
+function statutEstPaye(data) {
+  const s = (data?.status || data?.data?.status || data?.paymentStatus || '').toString().toLowerCase();
+  if (['success', 'paid', 'completed', 'successful', 'succeeded'].includes(s)) return true;
+  const simulated = data?.simulated === true || data?.data?.simulated === true;
+  return simulated && process.env.PMA_SANDBOX_AUTO_CONFIRM === 'true';
+}
+function statutEstEchoue(data) {
+  const s = (data?.status || data?.data?.status || data?.paymentStatus || '').toString().toLowerCase();
+  return ['failed', 'cancelled', 'canceled', 'expired', 'rejected'].includes(s);
+}
+
+async function createMikrotikUser(userId, username, password, zoneId) {
+  try {
+    const user = await User.findById(userId);
+    if (!user) return false;
+    let zone;
+    if (zoneId) zone = await Zone.findById(zoneId);
+    else {
+      const zones = await Zone.find({ ...zoneFilterForUser(userId), status: 'active' });
+      zone = zones[0];
     }
-    if(!products||products.length===0){
-      c.innerHTML=`<div class="alert alert-info">📭 Aucun forfait disponible.<br><small>Zone: ${ZONE_ID}</small></div>`; return;
-    }
-    c.innerHTML='';
-    products.forEach(p=>{
-      const dur=p.duration||p.duree||(p.durationHours?p.durationHours+'h':(p.durationMinutes?p.durationMinutes+'min':''));
-      const div=document.createElement('div'); div.className='card';
-      const title=document.createElement('div'); title.className='card-title'; title.textContent=p.name||p.nom||'Forfait';
-      const price=document.createElement('div'); price.className='card-price'; price.textContent=Number(p.price||p.prix||0).toLocaleString()+' FCFA';
-      const sub=document.createElement('div'); sub.className='card-sub'; sub.textContent='⏱ Durée : '+dur;
-      const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.style.marginTop='10px'; btn.textContent='Sélectionner';
-      div.appendChild(title); div.appendChild(price); div.appendChild(sub); div.appendChild(btn);
-      div.onclick=()=>{
-        selectedProductId=p._id||p.id; selectedProduct=p;
-        document.querySelectorAll('.card').forEach(el=>el.classList.remove('selected')); div.classList.add('selected');
-        document.getElementById('payment-summary').innerHTML = `<strong>${p.name||p.nom||'Forfait'}</strong> — <strong>${Number(p.price||p.prix||0).toLocaleString()} FCFA</strong><br><small>Durée : ${dur} • Zone : ${(zoneInfo && (zoneInfo.nom||zoneInfo.name)) || ZONE_ID}</small>`;
-        document.getElementById('step-products').classList.add('hidden'); document.getElementById('step-payment').classList.remove('hidden');
-      };
-      c.appendChild(div);
+    if (!zone) return false;
+    const routeros = new RouterOSService({
+      ip: zone.ip,
+      port: zone.port,
+      username: zone.username,
+      password: zone.passwordEncrypt,
+      ssl: zone.ssl || false,
+      serverHotspot: zone.serverHotspot || 'hotspot'
     });
-  }catch(e){
-    c.innerHTML=`<div class="alert alert-error">❌ Impossible de charger les forfaits.<br><small>${e.message}</small></div>`;
+    const result = await routeros.createHotspotUser(username, password || '123456', 'ticket-24h');
+    return result.success;
+  } catch (error) {
+    console.error('Erreur MikroTik:', error.message);
+    return false;
   }
 }
 
-async function pollOrder(orderId,label){
-  label = label || 'PMAfrik';
-  const isAirtel = label === 'Airtel Money';
-  if(!isAirtel){
-    document.getElementById('step-products').classList.add('hidden');
-    document.getElementById('step-payment').classList.add('hidden');
-    document.getElementById('step-loading').classList.remove('hidden');
-    document.getElementById('loading-text').textContent='⏳ Vérification du paiement '+label+'... Ne ferme pas la page.';
+async function livrerTicket(order) {
+  const locked = await Order.findOneAndUpdate(
+    { _id: order._id, status: 'pending' },
+    { $set: { status: 'processing' } },
+    { new: true }
+  );
+  if (!locked) return await Order.findById(order._id);
+  const ticket = await Ticket.findOneAndUpdate(
+    { zoneId: locked.zoneId, profileId: locked.productId, etat: 'disponible' },
+    { $set: { etat: 'reserve', dateVente: new Date(), clientPhone: locked.customerPhone } },
+    { new: true }
+  );
+  if (!ticket) {
+    locked.status = 'failed';
+    await locked.save();
+    return null;
   }
-  for(let i=0;i<72;i++){
-    await new Promise(r=>setTimeout(r,5000));
-    try{
-      const r=await apiCall(`/payment/status/${orderId}`,'GET');
-      const status=(r.status||'').toString().toLowerCase();
-      console.log('Statut:',status,r);
-      if(status==='paid'||status==='success'||status==='completed'){
-        const ticket=r.ticket||r.data?.ticket||null;
-        const code=ticket?.code||r.code||r.ticketCode||'';
-        if(!code) throw new Error('Paiement réussi mais ticket introuvable');
-        lastTicketCode = code;
-        let html = '';
-        if(ticket && ticket.username && ticket.password){
-          html = 'Utilisateur : <b>'+ticket.username+'</b><br>Mot de passe : <b>'+ticket.password+'</b><br><small style="color:#aaa;font-size:12px">Code complet : '+code+'</small>';
-        } else if(/^[A-Za-z]{4}[0-9]{4}$/.test(code)){
-          const username = code.substring(0,4);
-          const password = code.substring(4,8);
-          html = 'Utilisateur : <b>'+username+'</b><br>Mot de passe : <b>'+password+'</b><br><small style="color:#aaa;font-size:12px">Code complet : '+code+'</small>';
-        } else {
-          html = 'Code : <b>'+code+'</b><br><small style="color:#aaa;font-size:12px">Entrez ce code dans la page WiFi</small>';
+  ticket.etat = 'vendu';
+  ticket.usedAt = new Date();
+  await ticket.save();
+  locked.status = 'paid';
+  locked.ticketId = ticket._id;
+  await locked.save();
+  const user = await User.findById(locked.userId);
+  if (user) {
+    const montantCredite = (locked.meta && locked.meta.baseAmount) || locked.amount;
+    user.balance = (user.balance || 0) + montantCredite;
+    await user.save();
+    console.log(`Vendeur crédité: +${montantCredite} FCFA`);
+  }
+  const mkUser = ticket.username || ticket.code;
+  const mkPass = ticket.password || '123456';
+  try { await createMikrotikUser(locked.userId, mkUser, mkPass, locked.zoneId); } catch(e) { console.log('MikroTik ignore:', e.message); }
+  return locked;
+}
+
+async function confirmerCommande(order) {
+  if (order.meta && order.meta.type === 'subscription') {
+    const planDurations = { monthly: 30, quarterly: 90, semester: 180, yearly: 365 };
+    const days = planDurations[order.meta.plan] || 30;
+    await Subscription.findOneAndUpdate(
+      { userId: order.userId },
+      { $set: { status: 'active', plan: order.meta.plan, subscriptionStartDate: new Date(), subscriptionEndDate: new Date(Date.now() + days * 24 * 60 * 60 * 1000), amountPaid: order.amount } },
+      { upsert: true, new: true }
+    );
+    order.status = 'paid';
+    await order.save();
+    return order;
+  }
+  return await livrerTicket(order);
+}
+
+app.get('/', (req, res) => {
+  res.json({ message: 'AutoTicket avec PMAfrik' });
+});
+
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { name, email, password, phone } = req.body;
+    if (!name || !email || !password) return res.status(400).json({ message: 'Nom, email et mot de passe requis' });
+    const existing = await User.findOne({ email: email.toLowerCase().trim() });
+    if (existing) return res.status(409).json({ message: 'Cet email est déjà utilisé' });
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = new User({ name, email: email.toLowerCase().trim(), password: hashedPassword, phone });
+    await user.save();
+    const subscription = new Subscription({
+      userId: user._id,
+      status: 'trial',
+      subscriptionStartDate: new Date(),
+      subscriptionEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+      plan: 'trial',
+      amountPaid: 0
+    });
+    await subscription.save();
+    const token = jwt.sign({ id: user._id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    res.status(201).json({ message: 'Compte créé', token, user: { id: user._id, name, email, phone, balance: user.balance || 0 } });
+  } catch (error) {
+    res.status(500).json({ message: 'Erreur', error: error.message });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    const user = await User.findOne({ email: email?.toLowerCase().trim() });
+    if (!user) return res.status(401).json({ message: 'Identifiants incorrects' });
+    const isValid = await bcrypt.compare(password, user.password);
+    if (!isValid) return res.status(401).json({ message: 'Identifiants incorrects' });
+    const token = jwt.sign({ id: user._id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    res.json({ message: 'Connexion réussie !', token, user: { id: user._id, name: user.name, email: user.email, phone: user.phone, balance: user.balance || 0 } });
+  } catch (error) {
+    res.status(500).json({ message: 'Erreur', error: error.message });
+  }
+});
+
+app.get('/api/zones/:id', auth, async (req, res) => {
+  try {
+    const id = req.params.id;
+    let zone = null;
+    try { zone = await Zone.findById(id).lean(); } catch (e) { zone = null; }
+    if (zone) return res.json({ success: true, zone: cleanZone(zone) });
+    if (!req.authUserId) return res.status(401).json({ message: 'Connexion requise' });
+    if (String(req.authUserId) !== String(id)) return res.status(403).json({ message: 'Pas autorisé' });
+    const zones = await Zone.find(zoneFilterForUser(id)).lean();
+    res.json(zones.map(cleanZone));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.get('/api/zones', auth, requireAuth, async (req, res) => {
+  try {
+    const zones = await Zone.find(zoneFilterForUser(req.authUserId)).lean();
+    res.json(zones.map(cleanZone));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/zones', auth, requireAuth, async (req, res) => {
+  try {
+    const ownerId = req.authUserId;
+    const zone = new Zone({ ...req.body, userId: ownerId, ownerId: ownerId, owner: ownerId, status: req.body.status || 'active' });
+    await zone.save();
+    res.status(201).json(cleanZone(zone));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.put('/api/zones/:id', auth, requireAuth, async (req, res) => {
+  try {
+    const existing = await Zone.findById(req.params.id);
+    if (!existing) return res.status(404).json({ message: 'Zone introuvable' });
+    const owner = String(existing.userId || existing.ownerId || existing.owner || '');
+    if (owner && owner !== String(req.authUserId)) return res.status(403).json({ message: 'Pas autorisé' });
+    const body = { ...req.body };
+    delete body.userId; delete body.ownerId; delete body.owner;
+    const zone = await Zone.findByIdAndUpdate(req.params.id, body, { new: true }).lean();
+    res.json(cleanZone(zone));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.delete('/api/zones/:id', auth, requireAuth, async (req, res) => {
+  try {
+    const existing = await Zone.findById(req.params.id);
+    if (!existing) return res.status(404).json({ message: 'Zone introuvable' });
+    const owner = String(existing.userId || existing.ownerId || existing.owner || '');
+    if (owner && owner !== String(req.authUserId)) return res.status(403).json({ message: 'Pas autorisé' });
+    await Zone.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Zone supprimée' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/products', auth, requireAuth, async (req, res) => {
+  try {
+    const { zoneId, name, price, duration, profileName } = req.body;
+    const ownerId = req.authUserId;
+    if (!name || !price || !duration) return res.status(400).json({ message: 'Tous les champs sont requis' });
+    if (!zoneId) return res.status(400).json({ message: 'Sélectionne une zone avant de créer un forfait' });
+    const zone = await Zone.findById(zoneId);
+    if (!zone) return res.status(404).json({ message: 'Zone introuvable' });
+    const zoneOwner = String(zone.userId || zone.ownerId || zone.owner || '');
+    if (zoneOwner && zoneOwner !== String(ownerId)) return res.status(403).json({ message: 'Cette zone ne t appartient pas' });
+    if (Number(price) <= 0) return res.status(400).json({ message: 'Prix invalide' });
+    const product = new Product({ userId: ownerId, zoneId, name, price, duration, profileName: profileName || '', isActive: true });
+    await product.save();
+    res.status(201).json({ success: true, message: 'Forfait ajouté', product });
+  } catch (error) {
+    res.status(500).json({ message: 'Erreur', error: error.message });
+  }
+});
+
+app.get('/api/products/by-zone/:zoneId', async (req, res) => {
+  try {
+    const zone = await Zone.findById(req.params.zoneId);
+    if (!zone) return res.status(404).json({ message: 'Zone introuvable' });
+    const products = await Product.find({ zoneId: req.params.zoneId, isActive: true });
+    res.json(products);
+  } catch (e) {
+    res.status(500).json({ message: 'Erreur', error: e.message });
+  }
+});
+
+app.get('/api/products/:userId', auth, requireAuth, async (req, res) => {
+  try {
+    if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
+    const filter = { userId: req.params.userId };
+    if (req.query.zoneId) filter.zoneId = req.query.zoneId;
+    const products = await Product.find(filter);
+    res.json(products);
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.delete('/api/products/:id', auth, requireAuth, async (req, res) => {
+  try {
+    const prod = await Product.findById(req.params.id);
+    if (!prod) return res.status(404).json({ message: 'Forfait introuvable' });
+    if (String(prod.userId) !== String(req.authUserId)) return res.status(403).json({ message: 'Pas autorisé' });
+    await Product.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Forfait supprimé' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/tickets/bulk', auth, requireAuth, async (req, res) => {
+  try {
+    const { codes, productId, zoneId } = req.body;
+    const ownerId = req.authUserId;
+    if (!codes || codes.length === 0) return res.status(400).json({ message: 'Aucun code' });
+    if (!zoneId || !productId) return res.status(400).json({ message: 'Sélectionne une zone et un forfait avant l import' });
+    const product = await Product.findById(productId);
+    if (!product) return res.status(404).json({ message: 'Forfait introuvable' });
+    if (String(product.zoneId) !== String(zoneId)) return res.status(400).json({ message: 'Ce forfait n appartient pas à cette zone' });
+    const tickets = codes.map(code => {
+      const c = code.trim();
+      return { userId: ownerId, zoneId, code: c, productId, profileId: productId, username: c.substring(0, 4), password: c.substring(4, 8), etat: 'disponible', source: 'bulk' };
+    });
+    const inserted = await Ticket.insertMany(tickets);
+    res.json({ message: `${inserted.length} tickets importés`, tickets: inserted });
+  } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
+});
+
+app.get('/api/tickets/:userId', auth, requireAuth, async (req, res) => {
+  try {
+    if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
+    const zones = await Zone.find(zoneFilterForUser(req.params.userId));
+    const zoneIds = zones.map(z => z._id);
+    const zoneId = req.query.zoneId;
+    const zoneFilter = zoneId && zoneIds.map(String).includes(String(zoneId)) ? zoneId : { $in: zoneIds };
+    const tickets = await Ticket.find({ zoneId: zoneFilter, etat: 'disponible' });
+    res.json({ total: tickets.length, tickets });
+  } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
+});
+
+app.post('/api/tickets/import-pdf', auth, requireAuth, upload.single('file'), async (req, res) => {
+  try {
+    const { productId, zoneId } = req.body;
+    const ownerId = req.authUserId;
+    if (!req.file) return res.status(400).json({ message: 'Aucun fichier PDF envoyé' });
+    if (!productId || !zoneId) return res.status(400).json({ message: 'productId et zoneId requis' });
+    const zone = await Zone.findById(zoneId);
+    if (!zone) return res.status(404).json({ message: 'Zone non trouvée' });
+    const product = await Product.findById(productId);
+    if (!product) return res.status(404).json({ message: 'Forfait introuvable' });
+    if (String(product.zoneId) !== String(zoneId)) return res.status(400).json({ message: 'Ce forfait n appartient pas à cette zone' });
+    const data = await pdfParse(req.file.buffer);
+    const text = data.text;
+    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    const codes = [...new Set(lines.filter(l => /^[a-z]{4}\d{4}$/.test(l)))];
+    if (codes.length === 0) return res.status(400).json({ message: 'Aucun code valide', preview: text.slice(0, 500) });
+    const existing = await Ticket.find({ code: { $in: codes } });
+    const existingSet = new Set(existing.map(t => t.code));
+    const newCodes = codes.filter(c => !existingSet.has(c));
+    let inserted = [];
+    if (newCodes.length > 0) {
+      inserted = await Ticket.insertMany(newCodes.map(code => ({ userId: ownerId, zoneId, productId, profileId: productId, price: product.price, code, username: code.substring(0, 4), password: code.substring(4, 8), etat: 'disponible', source: 'import' })));
+    }
+    let reattached = 0;
+    const toFix = existing.filter(t => t.etat === 'disponible' && (String(t.productId) !== String(productId) || String(t.zoneId) !== String(zoneId)));
+    if (toFix.length > 0) {
+      const r = await Ticket.updateMany(
+        { _id: { $in: toFix.map(t => t._id) }, etat: 'disponible' },
+        { $set: { userId: ownerId, zoneId, productId, profileId: productId, price: product.price } }
+      );
+      reattached = r.modifiedCount || toFix.length;
+    }
+    res.json({ success: true, message: `${inserted.length} tickets importés, ${reattached} rattachés au forfait`, total: codes.length, imported: inserted.length, reattached, duplicates: codes.length - newCodes.length, tickets: inserted });
+  } catch (error) { res.status(500).json({ message: 'Erreur import', error: error.message }); }
+});
+
+app.get('/api/stats/:userId', auth, requireAuth, async (req, res) => {
+  try {
+    if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
+    const userId = req.params.userId;
+    const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+    let orders = await Order.find({ userId, status: 'paid' });
+    let todayOrders = orders.filter(o => new Date(o.createdAt) >= startToday);
+    const userZones = await Zone.find(zoneFilterForUser(userId));
+    let zoneIds = userZones.map(z => z._id);
+    const zoneId = req.query.zoneId;
+    if (zoneId && zoneIds.map(String).includes(String(zoneId))) {
+      zoneIds = [zoneId];
+      orders = orders.filter(o => String(o.zoneId) === String(zoneId));
+      todayOrders = orders.filter(o => new Date(o.createdAt) >= startToday);
+    }
+    const tickets = await Ticket.countDocuments({ zoneId: { $in: zoneIds }, etat: 'disponible' });
+    const user = await User.findById(userId);
+    res.json({
+      today: { count: todayOrders.length, revenue: todayOrders.reduce((s, o) => s + o.amount, 0) },
+      total: { count: orders.length, revenue: orders.reduce((s, o) => s + o.amount, 0) },
+      availableTickets: tickets,
+      balance: user ? user.balance : 0
+    });
+  } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
+});
+
+app.get('/api/stats/advanced/:userId/:period', auth, requireAuth, async (req, res) => {
+  try {
+    if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
+    const userId = req.params.userId;
+    const period = parseInt(req.params.period) || 30;
+    const filter = { userId, status: 'paid', createdAt: { $gte: new Date(Date.now() - period * 24 * 60 * 60 * 1000) } };
+    if (req.query.zoneId) filter.zoneId = req.query.zoneId;
+    const orders = await Order.find(filter).sort({ createdAt: 1 });
+    const days = [], labels = [], sales = [], revenues = [];
+    const now = new Date();
+    for (let i = period - 1; i >= 0; i--) {
+      const date = new Date(now); date.setDate(date.getDate() - i); date.setHours(0, 0, 0, 0);
+      days.push(date.toISOString().split('T')[0]);
+      labels.push(date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }));
+      sales.push(0); revenues.push(0);
+    }
+    orders.forEach(order => {
+      const d = new Date(order.createdAt); d.setHours(0, 0, 0, 0);
+      const idx = days.indexOf(d.toISOString().split('T')[0]);
+      if (idx !== -1) { sales[idx] += 1; revenues[idx] += order.amount; }
+    });
+    const productStats = {};
+    orders.forEach(o => {
+      if (!o.productId) return;
+      const pid = o.productId.toString();
+      if (!productStats[pid]) productStats[pid] = { count: 0, amount: 0 };
+      productStats[pid].count += 1; productStats[pid].amount += o.amount;
+    });
+    const products = await Product.find({ _id: { $in: Object.keys(productStats) } });
+    const map = {}; products.forEach(p => map[p._id.toString()] = p.name);
+    const productData = Object.keys(productStats).map(id => ({ name: map[id] || 'Forfait', count: productStats[id].count, amount: productStats[id].amount }));
+    res.json({ labels, sales, revenues, products: productData, summary: { totalSales: sales.reduce((a, b) => a + b, 0), totalRevenue: revenues.reduce((a, b) => a + b, 0), avgRevenue: 0, bestDay: labels[sales.indexOf(Math.max(...sales))] || '-' } });
+  } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
+});
+
+app.get('/api/commissions/:userId', auth, requireAuth, async (req, res) => {
+  try {
+    if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
+    const withdrawals = await Withdrawal.find({ userId: req.params.userId, status: 'completed' });
+    res.json({ totalCommission: 0, totalWithdrawn: withdrawals.reduce((s, w) => s + w.amount, 0), count: withdrawals.length, withdrawals: withdrawals.slice(0, 20) });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/withdrawals', auth, requireAuth, async (req, res) => {
+  try {
+    const { amount, phone, method } = req.body;
+    const ownerId = req.authUserId;
+    const user = await User.findById(ownerId);
+    if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
+    if (!amount || amount < 1000) return res.status(400).json({ message: 'Minimum 1000 FCFA' });
+    if (amount > user.balance) return res.status(400).json({ message: 'Solde insuffisant' });
+    user.balance -= amount;
+    await user.save();
+    const withdrawal = new Withdrawal({ userId: ownerId, amount, feeAmount: 0, commissionAmount: 0, netAmount: amount, phone, method, status: 'pending', transactionId: `WTD-${Date.now()}-${Math.floor(Math.random() * 10000)}` });
+    await withdrawal.save();
+    res.json({ success: true, amount, fees: 0, commission: 0, netAmount: amount, newBalance: user.balance, transactionId: withdrawal.transactionId, message: 'Demande de retrait en attente de validation' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/payment/initiate', async (req, res) => {
+  try {
+    let { userId, productId, customerPhone, zoneId: bodyZoneId } = req.body;
+    if (!userId && bodyZoneId) { try { const z = await Zone.findById(bodyZoneId); if (z) userId = z.userId || z.ownerId || z.owner; } catch (e) {} }
+    if (!userId && productId) { try { const p = await Product.findById(productId); if (p) userId = p.userId; } catch (e) {} }
+    if (!userId || !productId || !customerPhone) return res.status(400).json({ message: 'Tous les champs sont requis' });
+    const product = await Product.findOne({ _id: productId, userId });
+    if (!product) return res.status(404).json({ message: 'Forfait non trouvé' });
+    if (product.zoneId && bodyZoneId && String(product.zoneId) !== String(bodyZoneId)) return res.status(400).json({ message: 'Ce forfait n appartient pas à cette zone' });
+    const zoneId = product.zoneId || bodyZoneId;
+    if (!zoneId) return res.status(400).json({ message: 'Aucune zone associée' });
+    const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
+    if (ticketDispo === 0) return res.status(400).json({ message: 'Plus de tickets disponibles' });
+    if (!PMA_PUBLIC_KEY || !PMA_SECRET) return res.status(500).json({ message: 'Clés PMAfrik manquantes sur Render' });
+    const order = new Order({ userId, zoneId, productId, customerPhone, amount: product.price, status: 'pending', transactionId: `PMA-${Date.now()}-${Math.floor(Math.random() * 10000)}` });
+    await order.save();
+    const pmaRes = await axios.post(`${PMA_BASE_URL}/api/v1/pay`, {
+      amount: product.price,
+      currency: 'XOF',
+      customerPhone,
+      callbackUrl: `${BACKEND_URL}/api/payment/webhook-pma`,
+      returnUrl: `${FRONTEND_URL}/achat.html?orderId=${order._id}`,
+      reference: order.transactionId,
+      description: `AutoTicket - ${product.name}`
+    }, { headers: pmaHeaders(), timeout: 30000 });
+    const data = pmaRes.data;
+    console.log('Réponse création PMA:', JSON.stringify(data));
+    const paymentUrl = data.paymentUrl || data.url || data.checkoutUrl || data.data?.paymentUrl;
+    const paymentId = data.transactionId || data.id || data.paymentId || data.data?.transactionId || data.data?.id;
+    if (!paymentUrl) {
+      order.status = 'failed'; await order.save();
+      return res.status(500).json({ success: false, message: 'PMAfrik n a pas renvoyé de paymentUrl', data });
+    }
+    order.paymentId = paymentId;
+    await order.save();
+    return res.json({ success: true, paymentUrl, paymentId, orderId: order._id });
+  } catch (error) {
+    console.error('Erreur PMAfrik:', error.response?.data || error.message);
+    return res.status(500).json({ success: false, message: 'Erreur initiation paiement', error: error.response?.data || error.message });
+  }
+});
+
+app.get('/api/payment/status/:orderId', async (req, res) => {
+  try {
+    let order = await Order.findById(req.params.orderId);
+    if (!order) return res.status(404).json({ message: 'Commande non trouvée' });
+
+    if (order.status === 'pending' && order.paymentId && !(order.meta && order.meta.method === 'airtel_sms')) {
+      try {
+        const data = await verifierStatutPMA(order.paymentId);
+        console.log('Statut PMA:', JSON.stringify(data));
+        if (statutEstPaye(data)) {
+          order = await confirmerCommande(order);
+        } else if (statutEstEchoue(data)) {
+          order.status = 'failed';
+          await order.save();
         }
-        document.getElementById('step-loading').classList.add('hidden');
-        document.getElementById('step-airtel').classList.add('hidden');
-        document.getElementById('step-success').classList.remove('hidden');
-        document.getElementById('ticket-code').innerHTML = html;
-        localStorage.removeItem('autoticket_orderId');
-        return;
+      } catch (e) {
+        console.log('Vérif statut PMA échouée:', e.response?.data || e.message);
       }
-      if(status==='failed'||status==='cancelled'){
-        throw new Error('Paiement échoué ou annulé');
-      }
-      if(isAirtel){
-        document.getElementById('airtel-waiting').textContent='⏳ En attente de votre paiement... ('+(i+1)+')';
-      } else {
-        document.getElementById('loading-text').textContent='⏳ En attente de confirmation '+label+'... ('+(i+1)+'/72)';
-      }
-    }catch(e){
-      if(e.message.includes('Paiement')) throw e;
-      console.log('Poll erreur',e.message);
     }
+
+    if (order && order.status === 'paid') {
+      const ticket = order.ticketId ? await Ticket.findById(order.ticketId) : null;
+      return res.json({
+        status: 'paid',
+        ticket: ticket ? {
+          code: ticket.code,
+          username: ticket.username || ticket.code?.substring(0, 4),
+          password: ticket.password || ticket.code?.substring(4, 8)
+        } : null,
+        amount: order.amount
+      });
+    }
+    if (!order || order.status === 'failed') return res.json({ status: 'failed', message: 'Paiement échoué' });
+    res.json({ status: 'pending', message: 'En attente de confirmation' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.get('/api/payment/pma-status/:transactionId', async (req, res) => {
+  try {
+    const data = await verifierStatutPMA(req.params.transactionId);
+    res.json(data);
+  } catch (e) {
+    res.status(e.response?.status || 500).json({ message: e.message, data: e.response?.data });
   }
-  throw new Error('Paiement toujours en attente. Vérifie ton téléphone.');
-}
+});
 
-async function checkReturnOrder(orderId){
-  document.getElementById('step-products').classList.add('hidden');
-  document.getElementById('step-loading').classList.remove('hidden');
-  try{ await pollOrder(orderId); }
-  catch(e){ showMessage('❌ '+e.message,'error'); document.getElementById('step-loading').classList.add('hidden'); document.getElementById('step-products').classList.remove('hidden'); loadProducts(); }
-}
-
-async function initiateAirtel(){
-  if(isPaying) return;
-  const rawPhone=document.getElementById('customer-phone').value.trim();
-  const phone=normalizePhone(rawPhone);
-  if(!phone||phone.length<11){showMessage('Numéro invalide. Ex: 96724257','error');return;}
-  if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
-  if(!USER_ID) await loadZoneInfo();
-  if(!USER_ID){ showMessage('❌ Zone invalide : vendeur introuvable. Scanne le nouveau QR.','error'); return; }
-  isPaying=true;
-  document.getElementById('step-payment').classList.add('hidden');
-  document.getElementById('step-loading').classList.remove('hidden');
-  document.getElementById('loading-text').textContent='⏳ Préparation du paiement Airtel Money...';
-  try{
-    const res=await apiCall('/payment/airtel/initiate','POST',{userId:USER_ID,zoneId:ZONE_ID,productId:selectedProductId,customerPhone:phone});
-    if(res.success===false) throw new Error(res.message||'Paiement non créé');
-    if(!res.orderId) throw new Error('Paiement créé mais sans orderId');
-    document.getElementById('airtel-amount').textContent = Number(res.amountToPay).toLocaleString()+' FCFA';
-    document.getElementById('airtel-amount').dataset.raw = String(res.amountToPay);
-    document.getElementById('airtel-number').textContent = res.receiverNumber;
-    document.getElementById('step-loading').classList.add('hidden');
-    document.getElementById('step-airtel').classList.remove('hidden');
-    await pollOrder(res.orderId,'Airtel Money');
-  }catch(e){
-    showMessage('❌ '+e.message,'error');
-    document.getElementById('step-loading').classList.add('hidden');
-    document.getElementById('step-airtel').classList.add('hidden');
-    document.getElementById('step-payment').classList.remove('hidden');
-  } finally { isPaying=false; }
-}
-
-async function initiatePayment(type){
-  if(isPaying) return;
-  const rawPhone=document.getElementById('customer-phone').value.trim();
-  const phone=normalizePhone(rawPhone);
-  if(!phone||phone.length<11){showMessage('Numéro invalide. Ex: 96724257','error');return;}
-  if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
-  if(!USER_ID) await loadZoneInfo();
-  if(!USER_ID){ showMessage('❌ Zone invalide : vendeur introuvable. Scanne le nouveau QR.','error'); return; }
-  isPaying=true;
-  document.getElementById('step-payment').classList.add('hidden');
-  document.getElementById('step-loading').classList.remove('hidden');
-  document.getElementById('loading-text').textContent='⏳ Création du paiement PMAfrik...';
-  try{
-    const payload={userId:USER_ID,zoneId:ZONE_ID,productId:selectedProductId,forfaitId:selectedProductId,customerPhone:phone,method:type,paymentType:type};
-    const res=await apiCall('/payment/initiate','POST',payload);
-    if(res.success===false) throw new Error(res.message||'Paiement non créé');
-    const orderId=res.orderId||res.data?.orderId;
-    const paymentUrl=res.paymentUrl||res.url||res.data?.paymentUrl;
-    if(!orderId) throw new Error('Paiement créé mais sans orderId');
-    if(paymentUrl){
-      localStorage.setItem('autoticket_orderId', orderId);
-      window.location.href = paymentUrl;
-      return;
+app.post('/api/payment/webhook-pma', async (req, res) => {
+  try {
+    console.log('WEBHOOK PMA REÇU', JSON.stringify(req.headers), JSON.stringify(req.body));
+    const signature = req.headers['x-pmaafrik-signature'] || req.headers['x-signature'] || req.headers['x-pma-signature'];
+    const raw = req.rawBody ? req.rawBody.toString() : JSON.stringify(req.body);
+    if (signature && PMA_SECRET) {
+      const expected = crypto.createHmac('sha256', PMA_SECRET).update(raw).digest('hex');
+      const sigBuf = Buffer.from(signature);
+      const expBuf = Buffer.from(expected);
+      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+        console.log('Signature reçue:', signature, 'attendue:', expected);
+        return res.status(401).send('Bad signature');
+      }
     }
-    await pollOrder(orderId);
-  }catch(e){
-    showMessage('❌ '+e.message,'error');
-    document.getElementById('step-loading').classList.add('hidden');
-    document.getElementById('step-payment').classList.remove('hidden');
-  } finally { isPaying=false; }
-}
+    const { reference, transactionId, paymentId, id, status } = req.body;
+    let order = null;
+    if (reference) order = await Order.findOne({ transactionId: reference });
+    const pid = transactionId || paymentId || id;
+    if (!order && pid) order = await Order.findOne({ paymentId: pid });
+    if (!order && reference) order = await Order.findById(reference).catch(() => null);
+    if (!order) return res.status(404).json({ message: 'Commande non trouvée' });
+    if (order.status === 'paid') return res.json({ success: true, message: 'Déjà confirmé' });
 
-document.getElementById('back-btn').onclick=()=>{document.getElementById('step-payment').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');};
-document.getElementById('reset-btn').onclick=()=>{document.getElementById('step-success').classList.add('hidden');document.getElementById('step-products').classList.remove('hidden');selectedProductId=null;selectedProduct=null;loadProducts();};
-document.getElementById('copy-btn').onclick=()=>{ if(!lastTicketCode){alert('Aucun code à copier');return;} navigator.clipboard.writeText(lastTicketCode).then(()=>alert('✅ Code copié : '+lastTicketCode)); };
-document.getElementById('refresh-btn').onclick=loadProducts;
-loadProducts();
-</script>
-</body>
-</html>
+    let paye = ['success', 'paid', 'completed', 'successful', 'succeeded'].includes((status || req.body.paymentStatus || '').toString().toLowerCase());
+    const idAVerifier = pid || order.paymentId;
+    if (idAVerifier) {
+      try {
+        const data = await verifierStatutPMA(idAVerifier);
+        console.log('Vérif webhook PMA:', JSON.stringify(data));
+        paye = statutEstPaye(data);
+        if (statutEstEchoue(data)) {
+          order.status = 'failed'; await order.save();
+          return res.json({ success: false, message: 'Paiement échoué' });
+        }
+      } catch (e) { console.log('Vérif PMA échouée:', e.response?.data || e.message); }
+    }
+    if (paye) {
+      await confirmerCommande(order);
+      return res.json({ success: true, message: 'Paiement confirmé' });
+    }
+    return res.json({ ok: true, message: 'Pas encore confirmé chez PMA' });
+  } catch (error) {
+    console.error('Erreur webhook:', error.message);
+    res.status(500).json({ message: 'Erreur webhook' });
+  }
+});
+
+app.post('/api/payment/webhook', (req, res, next) => { req.url = '/api/payment/webhook-pma'; app.handle(req, res, next); });
+
+app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
+  try {
+    const { plan, phone } = req.body;
+    const ownerId = req.authUserId;
+    const planDurations = { monthly: 30, quarterly: 90, semester: 180, yearly: 365 };
+    const planPrices = { monthly: 5000, quarterly: 13000, semester: 24000, yearly: 45000 };
+    if (!planDurations[plan]) return res.status(400).json({ message: 'Plan invalide' });
+    if (!phone) return res.status(400).json({ message: 'Téléphone requis' });
+    if (!PMA_PUBLIC_KEY || !PMA_SECRET) return res.status(500).json({ message: 'Clés PMAfrik manquantes' });
+    const order = new Order({ userId: ownerId, zoneId: null, productId: null, customerPhone: phone, amount: planPrices[plan], status: 'pending', transactionId: `SUB-${Date.now()}-${Math.floor(Math.random() * 10000)}`, meta: { type: 'subscription', plan } });
+    await order.save();
+    const pmaRes = await axios.post(`${PMA_BASE_URL}/api/v1/pay`, {
+      amount: planPrices[plan],
+      currency: 'XOF',
+      customerPhone: phone,
+      callbackUrl: `${BACKEND_URL}/api/payment/webhook-pma`,
+      returnUrl: `${FRONTEND_URL}/dashboard.html?sub=success`,
+      reference: order.transactionId,
+      description: `AutoTicket Abonnement - ${plan}`
+    }, { headers: pmaHeaders(), timeout: 30000 });
+    const data = pmaRes.data;
+    console.log('Réponse création PMA abonnement:', JSON.stringify(data));
+    const paymentUrl = data.paymentUrl || data.url || data.checkoutUrl || data.data?.paymentUrl;
+    if (!paymentUrl) { order.status = 'failed'; await order.save(); return res.status(500).json({ success: false, message: 'PMAfrik n a pas renvoyé de paymentUrl', data }); }
+    order.paymentId = data.transactionId || data.id || data.paymentId || data.data?.transactionId || data.data?.id;
+    await order.save();
+    return res.json({ success: true, paymentUrl, paymentId: order.paymentId, orderId: order._id, amount: planPrices[plan] });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.response?.data || e.message }); }
+});
+
+app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
+  try {
+    if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
+    let sub = await Subscription.findOne({ userId: req.params.userId });
+    if (!sub) {
+      sub = new Subscription({
+        userId: req.params.userId,
+        status: 'trial',
+        subscriptionStartDate: new Date(),
+        subscriptionEndDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+        plan: 'trial',
+        amountPaid: 0
+      });
+      await sub.save();
+    }
+    const now = new Date();
+    let status = sub.status;
+    let daysLeft = 0;
+    if (status === 'active' || status === 'trial') {
+      if (sub.subscriptionEndDate && now > sub.subscriptionEndDate) {
+        status = 'expired'; sub.status = 'expired'; await sub.save();
+      } else {
+        daysLeft = Math.ceil((sub.subscriptionEndDate - now) / (1000 * 60 * 60 * 24));
+      }
+    }
+    if (status === 'expired' && sub.subscriptionEndDate && now < sub.subscriptionEndDate) {
+      status = 'trial'; sub.status = 'trial'; await sub.save();
+      daysLeft = Math.ceil((sub.subscriptionEndDate - now) / (1000 * 60 * 60 * 24));
+    }
+    res.json({ status, daysLeft, subscriptionEndDate: sub.subscriptionEndDate, plan: sub.plan || 'monthly', isActive: status === 'active' || status === 'trial' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.get('/api/settings/airtel', auth, requireAuth, async (req, res) => {
+  try {
+    const user = await User.findById(req.authUserId).select('+smsSecret');
+    if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
+    res.json({
+      airtelNumber: user.airtelNumber || '',
+      smsSecret: user.smsSecret || '',
+      webhookUrl: `${BACKEND_URL}/api/payment/sms-airtel`
+    });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/settings/airtel', auth, requireAuth, async (req, res) => {
+  try {
+    const airtelNumber = (req.body.airtelNumber || '').toString().replace(/\D/g, '');
+    if (!/^\d{8}$/.test(airtelNumber)) return res.status(400).json({ message: 'Numéro Airtel invalide, 8 chiffres requis' });
+    const user = await User.findById(req.authUserId).select('+smsSecret');
+    if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
+    user.airtelNumber = airtelNumber;
+    if (!user.smsSecret) user.smsSecret = crypto.randomBytes(16).toString('hex');
+    await user.save();
+    res.json({
+      success: true,
+      airtelNumber: user.airtelNumber,
+      smsSecret: user.smsSecret,
+      webhookUrl: `${BACKEND_URL}/api/payment/sms-airtel`
+    });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/payment/airtel/initiate', async (req, res) => {
+  try {
+    let { userId, productId, customerPhone, zoneId: bodyZoneId } = req.body;
+    if (!userId && bodyZoneId) { try { const z = await Zone.findById(bodyZoneId); if (z) userId = z.userId || z.ownerId || z.owner; } catch (e) {} }
+    if (!userId && productId) { try { const p = await Product.findById(productId); if (p) userId = p.userId; } catch (e) {} }
+    if (!userId || !productId || !customerPhone) return res.status(400).json({ message: 'Tous les champs sont requis' });
+    const product = await Product.findOne({ _id: productId, userId });
+    if (!product) return res.status(404).json({ message: 'Forfait non trouvé' });
+    if (product.zoneId && bodyZoneId && String(product.zoneId) !== String(bodyZoneId)) return res.status(400).json({ message: 'Ce forfait n appartient pas à cette zone' });
+    const zoneId = product.zoneId || bodyZoneId;
+    if (!zoneId) return res.status(400).json({ message: 'Aucune zone associée' });
+    const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
+    if (ticketDispo === 0) return res.status(400).json({ message: 'Plus de tickets disponibles' });
+    const seller = await User.findById(userId);
+    if (!seller || !seller.airtelNumber) return res.status(400).json({ message: 'Ce vendeur n a pas encore configuré son numéro Airtel Money' });
+
+    const depuis = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const enAttente = await Order.find({ userId, status: 'pending', 'meta.method': 'airtel_sms', createdAt: { $gte: depuis } }).select('amount');
+    const pris = new Set(enAttente.map(o => o.amount));
+    let code = null;
+    for (let i = 1; i <= 99; i++) {
+      const candidat = product.price + i;
+      if (!pris.has(candidat)) { code = i; break; }
+    }
+    if (code === null) return res.status(503).json({ message: 'Trop de commandes en attente, réessayez dans quelques minutes' });
+
+    const amountToPay = product.price + code;
+    const order = new Order({
+      userId, zoneId, productId, customerPhone,
+      amount: amountToPay, status: 'pending',
+      transactionId: `AIR-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+      meta: { method: 'airtel_sms', baseAmount: product.price, code }
+    });
+    await order.save();
+    return res.json({ success: true, orderId: order._id, amountToPay, baseAmount: product.price, receiverNumber: seller.airtelNumber });
+  } catch (error) {
+    console.error('Erreur Airtel initiate:', error.message);
+    return res.status(500).json({ success: false, message: 'Erreur initiation Airtel', error: error.message });
+  }
+});
+
+app.post('/api/payment/sms-airtel', async (req, res) => {
+  try {
+    const secret = req.headers['x-sms-secret'] || '';
+    if (!secret) return res.status(403).json({ message: 'Secret manquant' });
+    const seller = await User.findOne({ smsSecret: secret }).select('+smsSecret');
+    if (!seller) return res.status(403).json({ message: 'Secret invalide' });
+
+    const from = (req.body.from || req.body.sender || '').toString();
+    const message = (req.body.message || req.body.text || req.body.body || '').toString();
+    console.log('SMS RECU vendeur:', seller.email, '| DE:', from, '|', message);
+    if (from && !from.toUpperCase().includes('AIRTELMONEY')) {
+      return res.json({ ok: true, ignore: 'expediteur' });
+    }
+    const m = message.match(/recu\s+([\d\s]+)\s*FCFA\s+venant de\s+(\d+)/i);
+    if (!m) return res.json({ ok: true, ignore: 'pas une reception Airtel Money' });
+    const amount = parseInt(m[1].replace(/\s/g, ''), 10);
+    const senderPhone = m[2];
+    const txnMatch = message.match(/transaction\s+([A-Z0-9.]+)/i);
+    const txnId = txnMatch ? txnMatch[1] : null;
+
+    if (txnId) {
+      const deja = await Order.findOne({ paymentId: txnId });
+      if (deja) return res.json({ ok: true, ignore: 'transaction deja traitee' });
+    }
+    const depuis = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const order = await Order.findOne({
+      userId: seller._id,
+      status: 'pending', amount,
+      'meta.method': 'airtel_sms',
+      createdAt: { $gte: depuis }
+    }).sort({ createdAt: 1 });
+    if (!order) {
+      console.log('SMS Airtel sans commande correspondante:', seller.email, amount, senderPhone);
+      return res.json({ ok: true, ignore: 'aucune commande pour ce montant', amount });
+    }
+    order.paymentId = txnId;
+    order.meta = { ...order.meta, senderPhone, smsText: message };
+    await order.save();
+    const confirmed = await confirmerCommande(order);
+    console.log('Commande Airtel confirmee:', order._id, amount, senderPhone);
+    return res.json({ success: true, orderId: order._id, status: confirmed ? confirmed.status : 'failed' });
+  } catch (error) {
+    console.error('Erreur SMS Airtel:', error.message);
+    return res.status(500).json({ message: 'Erreur SMS', error: error.message });
+  }
+});
+
+app.get('/api/admin/commissions/stats', requireAdmin, async (req, res) => {
+  try {
+    const withdrawals = await Withdrawal.find({ status: 'completed' }).sort({ createdAt: -1 }).populate('userId', 'name email phone');
+    const subOrders = await Order.find({ status: 'paid', 'meta.type': 'subscription' });
+    const adminWithdrawals = await Withdrawal.find({ userId: null, status: 'completed' });
+    const totalCommission = subOrders.reduce((s, o) => s + o.amount, 0) - adminWithdrawals.reduce((s, w) => s + w.amount, 0);
+    const totalWithdrawn = adminWithdrawals.reduce((s, w) => s + w.amount, 0);
+    res.json({ totalCommission, totalWithdrawn, totalFees: 0, totalRetraits: withdrawals.length, withdrawals: withdrawals.slice(0, 50) });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.get('/api/admin/withdrawals/recent', requireAdmin, async (req, res) => {
+  try {
+    const withdrawals = await Withdrawal.find({ status: 'completed' }).sort({ createdAt: -1 }).limit(30).populate('userId', 'name email phone');
+    res.json({ withdrawals });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/admin/withdraw-commission', requireAdmin, async (req, res) => {
+  try {
+    const { amount, phone, method } = req.body;
+    const subOrders = await Order.find({ status: 'paid', 'meta.type': 'subscription' });
+    const adminWithdrawals = await Withdrawal.find({ userId: null, status: 'completed' });
+    const totalCommission = subOrders.reduce((s, o) => s + o.amount, 0) - adminWithdrawals.reduce((s, w) => s + w.amount, 0);
+    if (!amount || amount < 1000) return res.status(400).json({ success: false, message: 'Minimum 1000 FCFA' });
+    if (amount > totalCommission) return res.status(400).json({ success: false, message: `Solde insuffisant. Disponible : ${totalCommission} FCFA` });
+    if (!phone || phone.length < 8) return res.status(400).json({ success: false, message: 'Numéro valide requis' });
+    const adminWithdrawal = new Withdrawal({ userId: null, amount, feeAmount: 0, commissionAmount: -amount, netAmount: amount, phone, method: method || 'airtelmoney', status: 'completed', transactionId: `ADMIN-${Date.now()}-${Math.floor(Math.random() * 10000)}`, completedAt: new Date() });
+    await adminWithdrawal.save();
+    res.json({ success: true, message: `Retrait de ${amount} FCFA vers ${phone}`, transactionId: adminWithdrawal.transactionId, remainingCommission: totalCommission - amount });
+  } catch (e) { res.status(500).json({ success: false, message: 'Erreur serveur', error: e.message }); }
+});
+
+app.get('/api/admin/users', requireAdmin, async (req, res) => {
+  try {
+    const users = await User.find().select('-password -smsSecret').sort({ createdAt: -1 }).lean();
+    res.json(users.map(u => ({
+      ...u,
+      lat: u.gpsLat || null,
+      lng: u.gpsLng || null,
+      zone: u.hotspotName || '-',
+      status: u.isActive === false ? 'inactif' : 'actif'
+    })));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.get('/api/admin/sales', requireAdmin, async (req, res) => {
+  try {
+    const orders = await Order.find().sort({ createdAt: -1 }).limit(200)
+      .populate('userId', 'name email phone')
+      .populate('productId', 'name')
+      .populate('zoneId', 'nom name')
+      .lean();
+    res.json(orders.map(o => ({
+      _id: o._id,
+      createdAt: o.createdAt,
+      amount: o.amount || 0,
+      status: o.status,
+      sellerName: (o.userId && o.userId.name) || '-',
+      zone: (o.zoneId && (o.zoneId.nom || o.zoneId.name)) || '-',
+      plan: (o.meta && o.meta.type === 'subscription') ? 'Abonnement ' + o.meta.plan : ((o.productId && o.productId.name) || 'Ticket'),
+      method: o.customerPhone || '-'
+    })));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.get('/api/admin/errors', requireAdmin, async (req, res) => {
+  try {
+    const orders = await Order.find({ status: 'failed' }).sort({ createdAt: -1 }).limit(50)
+      .populate('userId', 'name email').lean();
+    res.json(orders.map(o => ({
+      _id: o._id,
+      createdAt: o.createdAt,
+      type: 'Paiement échoué',
+      message: `Montant ${o.amount} F - Client ${o.customerPhone || '-'}`,
+      user: (o.userId && o.userId.name) || '-'
+    })));
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.listen(PORT, () => {
+  console.log(`AutoTicket sur http://localhost:${PORT}`);
+});
