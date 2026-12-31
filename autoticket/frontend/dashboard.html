@@ -340,7 +340,7 @@
     try {
       const result = await apiCall('/tickets/' + USER_ID, 'GET');
       let tickets = result.tickets || (Array.isArray(result) ? result : []);
-      if (activeZoneId) tickets = tickets.filter(t => !t.zoneId || String(t.zoneId) === String(activeZoneId));
+          if (activeZoneId) tickets = tickets.filter(t => String(t.zoneId) === String(activeZoneId));
       const container = document.getElementById('tickets-list'); container.innerHTML = '';
       if (!tickets || tickets.length === 0) { container.innerHTML = '<p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket pour cette zone</p>'; return; }
       const table = document.createElement('table');
@@ -381,7 +381,7 @@
   }
   async function loadStats() {
     try {
-      const stats = await apiCall('/stats/' + USER_ID, 'GET');
+          const stats = await apiCall('/stats/' + USER_ID + '?zoneId=' + activeZoneId, 'GET');
       document.getElementById('stat-balance').textContent = formatPrice(stats.balance || 0);
       document.getElementById('balance-display').textContent = formatPrice(stats.balance || 0);
       document.getElementById('stat-tickets').textContent = stats.availableTickets || 0;
@@ -417,7 +417,7 @@
   }
   async function loadProducts() {
     try {
-      let products = await apiCall('/products/' + USER_ID, 'GET');
+          let products = await apiCall('/products/' + USER_ID + '?zoneId=' + activeZoneId, 'GET');
       if (!Array.isArray(products)) products = [];
       const seen = new Set();
       products = products.filter(p => { if (seen.has(String(p._id))) return false; seen.add(String(p._id)); return true; });

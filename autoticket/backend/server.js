@@ -47,9 +47,6 @@ app.use(express.urlencoded({ extended: true }));
 const mikrotikRoutes = require('./mikrotik/routes');
 app.use('/api/mikrotik', mikrotikRoutes);
 
-// Base PMA : se termine par /api
-// Création : PMA_BASE_URL + /api/v1/pay        => .../api/api/v1/pay
-// Statut   : PMA_BASE_URL + /v1/payments/:id   => .../api/v1/payments/:id
 const PMA_BASE_URL = (process.env.PMA_BASE_URL || 'https://europe-west1-paiementmobileafrik.cloudfunctions.net/api').replace(/\/$/, '');
 const PMA_PUBLIC_KEY = process.env.PMA_PUBLIC_KEY || '';
 const PMA_SECRET = process.env.PMA_SECRET || '';
@@ -129,7 +126,6 @@ async function verifierStatutPMA(transactionId) {
 function statutEstPaye(data) {
   const s = (data?.status || data?.data?.status || data?.paymentStatus || '').toString().toLowerCase();
   if (['success', 'paid', 'completed', 'successful', 'succeeded'].includes(s)) return true;
-  // Contournement bug sandbox PMAfrik : page checkout sans bouton de confirmation
   const simulated = data?.simulated === true || data?.data?.simulated === true;
   return simulated && process.env.PMA_SANDBOX_AUTO_CONFIRM === 'true';
 }
@@ -173,8 +169,8 @@ async function livrerTicket(order) {
   );
   if (!locked) return await Order.findById(order._id);
   const ticket = await Ticket.findOneAndUpdate(
-    { zoneId: order.zoneId, profileId: order.productId, etat: 'disponible' },
-    { $set: { etat: 'reserve', dateVente: new Date(), clientPhone: order.customerPhone } },
+    { zoneId: locked.zoneId, profileId: locked.productId, etat: 'disponible' },
+    { $set: { etat: 'reserve', dateVente: new Date(), clientPhone: locked.customerPhone } },
     { new: true }
   );
   if (!ticket) {
@@ -188,17 +184,17 @@ async function livrerTicket(order) {
   locked.status = 'paid';
   locked.ticketId = ticket._id;
   await locked.save();
-  const user = await User.findById(order.userId);
+  const user = await User.findById(locked.userId);
   if (user) {
-    const montantCredite = (order.meta && order.meta.baseAmount) || order.amount;
+    const montantCredite = (locked.meta && locked.meta.baseAmount) || locked.amount;
     user.balance = (user.balance || 0) + montantCredite;
     await user.save();
     console.log(`Vendeur crédité: +${montantCredite} FCFA`);
   }
   const mkUser = ticket.username || ticket.code;
   const mkPass = ticket.password || '123456';
- try { await createMikrotikUser(order.userId, mkUser, mkPass, order.zoneId); } catch(e) { console.log('MikroTik ignore:', e.message); }  return order;
- 
+  try { await createMikrotikUser(locked.userId, mkUser, mkPass, locked.zoneId); } catch(e) { console.log('MikroTik ignore:', e.message); }
+  return locked;
 }
 
 async function confirmerCommande(order) {
@@ -268,11 +264,7 @@ app.get('/api/zones/:id', auth, async (req, res) => {
     if (zone) return res.json({ success: true, zone: cleanZone(zone) });
     if (!req.authUserId) return res.status(401).json({ message: 'Connexion requise' });
     if (String(req.authUserId) !== String(id)) return res.status(403).json({ message: 'Pas autorisé' });
-    let zones = await Zone.find(zoneFilterForUser(id)).lean();
-    if (zones.length === 0) {
-      const orphelines = await Zone.find({ $or: [{ userId: { $exists: false } }, { userId: null }, { ownerId: { $exists: false } }] }).lean();
-      zones = orphelines;
-    }
+    const zones = await Zone.find(zoneFilterForUser(id)).lean();
     res.json(zones.map(cleanZone));
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
@@ -286,8 +278,7 @@ app.get('/api/zones', auth, requireAuth, async (req, res) => {
 
 app.post('/api/zones', auth, requireAuth, async (req, res) => {
   try {
-    const ownerId = req.authUserId || req.body.userId || req.body.ownerId;
-    if (!ownerId) return res.status(400).json({ message: 'userId requis' });
+    const ownerId = req.authUserId;
     const zone = new Zone({ ...req.body, userId: ownerId, ownerId: ownerId, owner: ownerId, status: req.body.status || 'active' });
     await zone.save();
     res.status(201).json(cleanZone(zone));
@@ -300,7 +291,9 @@ app.put('/api/zones/:id', auth, requireAuth, async (req, res) => {
     if (!existing) return res.status(404).json({ message: 'Zone introuvable' });
     const owner = String(existing.userId || existing.ownerId || existing.owner || '');
     if (owner && owner !== String(req.authUserId)) return res.status(403).json({ message: 'Pas autorisé' });
-    const zone = await Zone.findByIdAndUpdate(req.params.id, req.body, { new: true }).lean();
+    const body = { ...req.body };
+    delete body.userId; delete body.ownerId; delete body.owner;
+    const zone = await Zone.findByIdAndUpdate(req.params.id, body, { new: true }).lean();
     res.json(cleanZone(zone));
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
@@ -318,11 +311,16 @@ app.delete('/api/zones/:id', auth, requireAuth, async (req, res) => {
 
 app.post('/api/products', auth, requireAuth, async (req, res) => {
   try {
-    const { userId, zoneId, name, price, duration, profileName } = req.body;
-    const ownerId = req.authUserId || userId;
-    if (!ownerId || !name || !price || !duration) return res.status(400).json({ message: 'Tous les champs sont requis' });
+    const { zoneId, name, price, duration, profileName } = req.body;
+    const ownerId = req.authUserId;
+    if (!name || !price || !duration) return res.status(400).json({ message: 'Tous les champs sont requis' });
+    if (!zoneId) return res.status(400).json({ message: 'Sélectionne une zone avant de créer un forfait' });
+    const zone = await Zone.findById(zoneId);
+    if (!zone) return res.status(404).json({ message: 'Zone introuvable' });
+    const zoneOwner = String(zone.userId || zone.ownerId || zone.owner || '');
+    if (zoneOwner && zoneOwner !== String(ownerId)) return res.status(403).json({ message: 'Cette zone ne t appartient pas' });
     if (Number(price) <= 0) return res.status(400).json({ message: 'Prix invalide' });
-    const product = new Product({ userId: ownerId, zoneId: zoneId || null, name, price, duration, profileName: profileName || '', isActive: true });
+    const product = new Product({ userId: ownerId, zoneId, name, price, duration, profileName: profileName || '', isActive: true });
     await product.save();
     res.status(201).json({ success: true, message: 'Forfait ajouté', product });
   } catch (error) {
@@ -334,10 +332,8 @@ app.get('/api/products/by-zone/:zoneId', async (req, res) => {
   try {
     const zone = await Zone.findById(req.params.zoneId);
     if (!zone) return res.status(404).json({ message: 'Zone introuvable' });
-    const ownerId = zone.userId || zone.ownerId || zone.owner;
-    const all = await Product.find({ userId: ownerId, isActive: true });
-    const filtered = all.filter(p => !p.zoneId || String(p.zoneId) === String(req.params.zoneId));
-    res.json(filtered.length > 0 ? filtered : all);
+    const products = await Product.find({ zoneId: req.params.zoneId, isActive: true });
+    res.json(products);
   } catch (e) {
     res.status(500).json({ message: 'Erreur', error: e.message });
   }
@@ -346,7 +342,9 @@ app.get('/api/products/by-zone/:zoneId', async (req, res) => {
 app.get('/api/products/:userId', auth, requireAuth, async (req, res) => {
   try {
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
-    const products = await Product.find({ userId: req.params.userId });
+    const filter = { userId: req.params.userId };
+    if (req.query.zoneId) filter.zoneId = req.query.zoneId;
+    const products = await Product.find(filter);
     res.json(products);
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
@@ -355,7 +353,7 @@ app.delete('/api/products/:id', auth, requireAuth, async (req, res) => {
   try {
     const prod = await Product.findById(req.params.id);
     if (!prod) return res.status(404).json({ message: 'Forfait introuvable' });
-    if (req.authUserId && String(prod.userId) !== String(req.authUserId)) return res.status(403).json({ message: 'Pas autorisé' });
+    if (String(prod.userId) !== String(req.authUserId)) return res.status(403).json({ message: 'Pas autorisé' });
     await Product.findByIdAndDelete(req.params.id);
     res.json({ success: true, message: 'Forfait supprimé' });
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
@@ -363,12 +361,16 @@ app.delete('/api/products/:id', auth, requireAuth, async (req, res) => {
 
 app.post('/api/tickets/bulk', auth, requireAuth, async (req, res) => {
   try {
-    const { userId, codes, productId, zoneId } = req.body;
-    const ownerId = req.authUserId || userId;
+    const { codes, productId, zoneId } = req.body;
+    const ownerId = req.authUserId;
     if (!codes || codes.length === 0) return res.status(400).json({ message: 'Aucun code' });
+    if (!zoneId || !productId) return res.status(400).json({ message: 'Sélectionne une zone et un forfait avant l import' });
+    const product = await Product.findById(productId);
+    if (!product) return res.status(404).json({ message: 'Forfait introuvable' });
+    if (String(product.zoneId) !== String(zoneId)) return res.status(400).json({ message: 'Ce forfait n appartient pas à cette zone' });
     const tickets = codes.map(code => {
       const c = code.trim();
-      return { userId: ownerId, zoneId: zoneId || null, code: c, productId, profileId: productId, username: c.substring(0, 4), password: c.substring(4, 8), etat: 'disponible', source: 'bulk' };
+      return { userId: ownerId, zoneId, code: c, productId, profileId: productId, username: c.substring(0, 4), password: c.substring(4, 8), etat: 'disponible', source: 'bulk' };
     });
     const inserted = await Ticket.insertMany(tickets);
     res.json({ message: `${inserted.length} tickets importés`, tickets: inserted });
@@ -377,22 +379,27 @@ app.post('/api/tickets/bulk', auth, requireAuth, async (req, res) => {
 
 app.get('/api/tickets/:userId', auth, requireAuth, async (req, res) => {
   try {
-    if (req.authUserId && String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
+    if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
     const zones = await Zone.find(zoneFilterForUser(req.params.userId));
     const zoneIds = zones.map(z => z._id);
-    const tickets = await Ticket.find({ $or: [{ zoneId: { $in: zoneIds } }, { userId: req.params.userId }], etat: 'disponible' });
+    const zoneId = req.query.zoneId;
+    const zoneFilter = zoneId && zoneIds.map(String).includes(String(zoneId)) ? zoneId : { $in: zoneIds };
+    const tickets = await Ticket.find({ zoneId: zoneFilter, etat: 'disponible' });
     res.json({ total: tickets.length, tickets });
   } catch (error) { res.status(500).json({ message: 'Erreur', error: error.message }); }
 });
 
 app.post('/api/tickets/import-pdf', auth, requireAuth, upload.single('file'), async (req, res) => {
   try {
-    const { userId, productId, zoneId } = req.body;
-    const ownerId = req.authUserId || userId;
+    const { productId, zoneId } = req.body;
+    const ownerId = req.authUserId;
     if (!req.file) return res.status(400).json({ message: 'Aucun fichier PDF envoyé' });
-    if (!ownerId || !productId || !zoneId) return res.status(400).json({ message: 'userId, productId et zoneId requis' });
+    if (!productId || !zoneId) return res.status(400).json({ message: 'productId et zoneId requis' });
     const zone = await Zone.findById(zoneId);
     if (!zone) return res.status(404).json({ message: 'Zone non trouvée' });
+    const product = await Product.findById(productId);
+    if (!product) return res.status(404).json({ message: 'Forfait introuvable' });
+    if (String(product.zoneId) !== String(zoneId)) return res.status(400).json({ message: 'Ce forfait n appartient pas à cette zone' });
     const data = await pdfParse(req.file.buffer);
     const text = data.text;
     const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
@@ -413,11 +420,17 @@ app.get('/api/stats/:userId', auth, requireAuth, async (req, res) => {
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
     const userId = req.params.userId;
     const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
-    const orders = await Order.find({ userId, status: 'paid' });
-    const todayOrders = orders.filter(o => new Date(o.createdAt) >= startToday);
+    let orders = await Order.find({ userId, status: 'paid' });
+    let todayOrders = orders.filter(o => new Date(o.createdAt) >= startToday);
     const userZones = await Zone.find(zoneFilterForUser(userId));
-    const zoneIds = userZones.map(z => z._id);
-    const tickets = await Ticket.countDocuments({ $or: [{ zoneId: { $in: zoneIds } }, { userId: userId }], etat: 'disponible' });
+    let zoneIds = userZones.map(z => z._id);
+    const zoneId = req.query.zoneId;
+    if (zoneId && zoneIds.map(String).includes(String(zoneId))) {
+      zoneIds = [zoneId];
+      orders = orders.filter(o => String(o.zoneId) === String(zoneId));
+      todayOrders = orders.filter(o => new Date(o.createdAt) >= startToday);
+    }
+    const tickets = await Ticket.countDocuments({ zoneId: { $in: zoneIds }, etat: 'disponible' });
     const user = await User.findById(userId);
     res.json({
       today: { count: todayOrders.length, revenue: todayOrders.reduce((s, o) => s + o.amount, 0) },
@@ -433,7 +446,9 @@ app.get('/api/stats/advanced/:userId/:period', auth, requireAuth, async (req, re
     if (String(req.authUserId) !== String(req.params.userId)) return res.status(403).json({ message: 'Pas autorisé' });
     const userId = req.params.userId;
     const period = parseInt(req.params.period) || 30;
-    const orders = await Order.find({ userId, status: 'paid', createdAt: { $gte: new Date(Date.now() - period * 24 * 60 * 60 * 1000) } }).sort({ createdAt: 1 });
+    const filter = { userId, status: 'paid', createdAt: { $gte: new Date(Date.now() - period * 24 * 60 * 60 * 1000) } };
+    if (req.query.zoneId) filter.zoneId = req.query.zoneId;
+    const orders = await Order.find(filter).sort({ createdAt: 1 });
     const days = [], labels = [], sales = [], revenues = [];
     const now = new Date();
     for (let i = period - 1; i >= 0; i--) {
@@ -471,8 +486,8 @@ app.get('/api/commissions/:userId', auth, requireAuth, async (req, res) => {
 
 app.post('/api/withdrawals', auth, requireAuth, async (req, res) => {
   try {
-    const { userId, amount, phone, method } = req.body;
-    const ownerId = req.authUserId || userId;
+    const { amount, phone, method } = req.body;
+    const ownerId = req.authUserId;
     const user = await User.findById(ownerId);
     if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
     if (!amount || amount < 1000) return res.status(400).json({ message: 'Minimum 1000 FCFA' });
@@ -493,6 +508,7 @@ app.post('/api/payment/initiate', async (req, res) => {
     if (!userId || !productId || !customerPhone) return res.status(400).json({ message: 'Tous les champs sont requis' });
     const product = await Product.findOne({ _id: productId, userId });
     if (!product) return res.status(404).json({ message: 'Forfait non trouvé' });
+    if (product.zoneId && bodyZoneId && String(product.zoneId) !== String(bodyZoneId)) return res.status(400).json({ message: 'Ce forfait n appartient pas à cette zone' });
     const zoneId = product.zoneId || bodyZoneId;
     if (!zoneId) return res.status(400).json({ message: 'Aucune zone associée' });
     const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
@@ -515,7 +531,7 @@ app.post('/api/payment/initiate', async (req, res) => {
     const paymentId = data.transactionId || data.id || data.paymentId || data.data?.transactionId || data.data?.id;
     if (!paymentUrl) {
       order.status = 'failed'; await order.save();
-      return res.status(500).json({ success: false, message: 'PMAfrik n’a pas renvoyé de paymentUrl', data });
+      return res.status(500).json({ success: false, message: 'PMAfrik n a pas renvoyé de paymentUrl', data });
     }
     order.paymentId = paymentId;
     await order.save();
@@ -623,8 +639,8 @@ app.post('/api/payment/webhook', (req, res, next) => { req.url = '/api/payment/w
 
 app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
   try {
-    const { userId, plan, phone } = req.body;
-    const ownerId = req.authUserId || userId;
+    const { plan, phone } = req.body;
+    const ownerId = req.authUserId;
     const planDurations = { monthly: 30, quarterly: 90, semester: 180, yearly: 365 };
     const planPrices = { monthly: 5000, quarterly: 13000, semester: 24000, yearly: 45000 };
     if (!planDurations[plan]) return res.status(400).json({ message: 'Plan invalide' });
@@ -644,7 +660,7 @@ app.post('/api/subscription/pay', auth, requireAuth, async (req, res) => {
     const data = pmaRes.data;
     console.log('Réponse création PMA abonnement:', JSON.stringify(data));
     const paymentUrl = data.paymentUrl || data.url || data.checkoutUrl || data.data?.paymentUrl;
-    if (!paymentUrl) { order.status = 'failed'; await order.save(); return res.status(500).json({ success: false, message: 'PMAfrik n’a pas renvoyé de paymentUrl', data }); }
+    if (!paymentUrl) { order.status = 'failed'; await order.save(); return res.status(500).json({ success: false, message: 'PMAfrik n a pas renvoyé de paymentUrl', data }); }
     order.paymentId = data.transactionId || data.id || data.paymentId || data.data?.transactionId || data.data?.id;
     await order.save();
     return res.json({ success: true, paymentUrl, paymentId: order.paymentId, orderId: order._id, amount: planPrices[plan] });
@@ -684,12 +700,6 @@ app.get('/api/subscription/:userId', auth, requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
 });
 
-// =============================================
-// PAIEMENT AIRTEL MONEY PAR SMS (par vendeur)
-// Chaque vendeur recoit sur son propre numero
-// et transfere ses SMS avec son propre secret
-// =============================================
-
 app.get('/api/settings/airtel', auth, requireAuth, async (req, res) => {
   try {
     const user = await User.findById(req.authUserId).select('+smsSecret');
@@ -728,14 +738,14 @@ app.post('/api/payment/airtel/initiate', async (req, res) => {
     if (!userId || !productId || !customerPhone) return res.status(400).json({ message: 'Tous les champs sont requis' });
     const product = await Product.findOne({ _id: productId, userId });
     if (!product) return res.status(404).json({ message: 'Forfait non trouvé' });
+    if (product.zoneId && bodyZoneId && String(product.zoneId) !== String(bodyZoneId)) return res.status(400).json({ message: 'Ce forfait n appartient pas à cette zone' });
     const zoneId = product.zoneId || bodyZoneId;
     if (!zoneId) return res.status(400).json({ message: 'Aucune zone associée' });
     const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
     if (ticketDispo === 0) return res.status(400).json({ message: 'Plus de tickets disponibles' });
     const seller = await User.findById(userId);
-    if (!seller || !seller.airtelNumber) return res.status(400).json({ message: 'Ce vendeur n’a pas encore configuré son numéro Airtel Money' });
+    if (!seller || !seller.airtelNumber) return res.status(400).json({ message: 'Ce vendeur n a pas encore configuré son numéro Airtel Money' });
 
-    // Montant unique pour ce vendeur : prix + code de 1 a 99
     const depuis = new Date(Date.now() - 2 * 60 * 60 * 1000);
     const enAttente = await Order.find({ userId, status: 'pending', 'meta.method': 'airtel_sms', createdAt: { $gte: depuis } }).select('amount');
     const pris = new Set(enAttente.map(o => o.amount));
@@ -808,9 +818,6 @@ app.post('/api/payment/sms-airtel', async (req, res) => {
   }
 });
 
-// =============================================
-// ADMIN
-// =============================================
 app.get('/api/admin/commissions/stats', requireAdmin, async (req, res) => {
   try {
     const withdrawals = await Withdrawal.find({ status: 'completed' }).sort({ createdAt: -1 }).populate('userId', 'name email phone');
