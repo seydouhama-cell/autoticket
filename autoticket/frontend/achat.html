@@ -50,7 +50,7 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 <div id="step-payment" class="hidden">
 <h2>💳 Paiement</h2><br>
 <div class="summary" id="payment-summary"></div>
-<div class="form-group"><label>Numéro de téléphone</label><input type="tel" id="customer-phone" placeholder="Ex: 96724257"></div>
+<div class="form-group"><label>Numéro de téléphone</label><input type="tel" id="customer-phone" placeholder="Ex:  90000000"></div>
 <button class="btn" style="background:#e67e22;color:white;font-size:18px;padding:16px;margin-bottom:16px" onclick="initiateAirtel()">📱 Payer avec Airtel Money</button>
 <button class="btn btn-outline" id="back-btn">← Retour</button>
 </div>
@@ -255,7 +255,7 @@ async function initiateAirtel(){
   if(isPaying) return;
   const rawPhone=document.getElementById('customer-phone').value.trim();
   const phone=normalizePhone(rawPhone);
-  if(!phone||phone.length<11){showMessage('Numéro invalide. Ex: 96724257','error');return;}
+  if(!phone||phone.length<11){showMessage('Numéro invalide. Ex:  90000000','error');return;}
   if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
   if(!USER_ID) await loadZoneInfo();
   if(!USER_ID){ showMessage('❌ Zone invalide : vendeur introuvable. Scanne le nouveau QR.','error'); return; }
@@ -285,7 +285,7 @@ async function initiatePayment(type){
   if(isPaying) return;
   const rawPhone=document.getElementById('customer-phone').value.trim();
   const phone=normalizePhone(rawPhone);
-  if(!phone||phone.length<11){showMessage('Numéro invalide. Ex: 96724257','error');return;}
+  if(!phone||phone.length<11){showMessage('Numéro invalide. Ex:  90000000','error');return;}
   if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
   if(!USER_ID) await loadZoneInfo();
   if(!USER_ID){ showMessage('❌ Zone invalide : vendeur introuvable. Scanne le nouveau QR.','error'); return; }
