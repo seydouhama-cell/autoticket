@@ -103,7 +103,7 @@
       <li onclick="showTab('retrait')"><span class="icon">💰</span> Retraits</li>
       <li onclick="showTab('airtel')"><span class="icon">📱</span> Paiement Airtel</li>
       <li onclick="window.location.href='parametres.html'"><span class="icon">⚙️</span> Paramètres</li>
-      <li onclick="window.location.href='mikrotik.html'"><span class="icon">🛜</span> Configuration MikroTik</li>
+      <li onclick="showTab('mikrotik-config')"><span class="icon">🛜</span> Configuration MikroTik</li>
       <li onclick="window.location.href='abonnement.html'"><span class="icon">📋</span> Abonnement</li>
       <li class="logout" onclick="logout()"><span class="icon">🚪</span> Déconnexion</li>
     </ul>
@@ -187,6 +187,8 @@
       <div class="script-container"><div style="display:flex;justify-content:space-between;"><h4 style="color:#e67e22;">📜 Script MikroTik - Walled Garden</h4><div style="display:flex;gap:8px;"><button class="btn btn-sm" onclick="copyScript()" style="width:auto;background:#27ae60;color:white;">📋 Copier</button><button class="btn btn-sm" onclick="downloadScript()" style="width:auto;background:#3498db;color:white;">⬇️ Télécharger</button></div></div><pre id="mikrotik-script">/ip hotspot walled-garden remove [find comment~"AutoTicket|iPay|autoticket-ne"]
 /ip hotspot walled-garden add dst-host="autoticket-maradi.vercel.app" action=allow comment="AutoTicket Site"
 /ip hotspot walled-garden add dst-host="autoticket-backend-ktsj.onrender.com" action=allow comment="AutoTicket Backend"
+/ip hotspot walled-garden add dst-host="*.vercel.app" action=allow comment="AutoTicket Vercel"
+/ip hotspot walled-garden add dst-host="*.onrender.com" action=allow comment="AutoTicket Render"
 /ip hotspot walled-garden add dst-host="paiementmobileafrik.com" action=allow comment="PMAfrik Principal"
 /ip hotspot walled-garden add dst-host="*.paiementmobileafrik.com" action=allow comment="PMAfrik Sous-domaines"
 /ip hotspot walled-garden add dst-host="api.paiementmobileafrik.com" action=allow comment="PMAfrik API"
@@ -195,8 +197,14 @@
 /ip hotspot walled-garden add dst-host="checkout.orqex.com" action=allow comment="PrimAfrik Checkout"
 /ip hotspot walled-garden add dst-host="api.nitacashhub.com" action=allow comment="MyNITA API"
 /ip hotspot walled-garden add dst-host="amana-ta.com" action=allow comment="Amanata Principal"
-:put "✅ AutoTicket Walled Garden installe avec succes."</pre></div>
-      <button class="btn btn-primary" onclick="window.location.href='mikrotik.html'">🛜 Ouvrir la page MikroTik complète</button>
+/ip firewall address-list add list=autoticket address=autoticket-maradi.vercel.app comment="AutoTicket Site"
+/ip firewall address-list add list=autoticket address=autoticket-backend-ktsj.onrender.com comment="AutoTicket Backend"
+/ip hotspot walled-garden ip add dst-address-list=autoticket action=accept comment="AutoTicket HTTPS"
+/ip dns set allow-remote-requests=yes
+:put "✅ AutoTicket installe avec succes."</pre></div>
+      <button class="btn btn-success" onclick="downloadLogin()">⬇️ Télécharger mon login.html (avec mon lien de zone)</button>
+      <p style="font-size:13px;color:#7f8c8d;margin-top:8px;">Choisissez d'abord votre zone ci-dessus, puis mettez le fichier téléchargé dans Files du MikroTik, dossier hotspot.</p>
+      <button class="btn btn-primary" onclick="window.location.href='mikrotik.html'" style="margin-top:10px;">🛜 Ouvrir la page MikroTik complète</button>
     </div>
   </div>
 </div>
@@ -255,7 +263,7 @@
     ['product-zone','ticket-zone-select','zone-link-select'].forEach(id => {
       const el = document.getElementById(id); if (!el) return;
       el.innerHTML = '<option value="">Sélectionner une zone</option>';
-      zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); if (zone._id === activeZoneId && id !== 'zone-link-select') opt.selected = true; el.appendChild(opt); });
+      zones.forEach(zone => { const opt = document.createElement('option'); opt.value = zone._id; opt.textContent = zoneDisplayName(zone); if (zone._id === activeZoneId) opt.selected = true; el.appendChild(opt); });
     });
   }
   async function loadZones() {
@@ -281,6 +289,7 @@
     document.getElementById('active-zone-name').textContent = selectedText.split(' - ')[0] || 'Aucune';
     const pz = document.getElementById('product-zone'); if (pz) pz.value = activeZoneId;
     const tz = document.getElementById('ticket-zone-select'); if (tz) tz.value = activeZoneId;
+    const zl = document.getElementById('zone-link-select'); if (zl) zl.value = activeZoneId;
     updateQR(); loadProducts().then(() => loadTickets()); loadStats();
   }
   function refreshZone() { loadZones().then(() => { loadProducts().then(() => loadTickets()); loadStats(); }); }
@@ -434,6 +443,15 @@
   function copyZoneLink() { navigator.clipboard.writeText(document.getElementById('zone-link-display').textContent); alert('✅ Lien copié !'); }
   function copyScript() { navigator.clipboard.writeText(document.getElementById('mikrotik-script').textContent); alert('✅ Script copié !'); }
   function downloadScript() { const blob = new Blob([document.getElementById('mikrotik-script').textContent], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'autoticket-walled-garden.rsc'; a.click(); URL.revokeObjectURL(url); }
+  function downloadLogin(){
+    const zoneId = document.getElementById('zone-link-select').value || activeZoneId;
+    if(!zoneId){ alert('Choisissez d\'abord une zone ci-dessus.'); return; }
+    const zone = getZoneLink(zoneId);
+    const html = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WiFi</title><style>body{font-family:sans-serif;background:#f5f7fa;padding:20px}.box{max-width:400px;margin:40px auto;background:white;padding:24px;border-radius:20px;text-align:center}input{width:100%;padding:12px;margin:8px 0;border:2px solid #e0e4e8;border-radius:12px;box-sizing:border-box}.btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;text-decoration:none;box-sizing:border-box}.orange{background:#e67e22;color:white}.green{background:#27ae60;color:white;margin-top:10px}</style></head><body><div class="box"><h1>🛜 WiFi</h1><p>Pas encore de ticket ?</p><a class="btn orange" href="'+zone+'">🎟️ Acheter un ticket</a><hr style="margin:20px 0"><form name="login" action="$(link-login-only)" method="post"><input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true"><input name="username" placeholder="Utilisateur" value="$(username)"><input name="password" type="password" placeholder="Mot de passe"><button class="btn green" type="submit">Se connecter</button></form>$(if error)<p style="color:red">$(error)</p>$(endif)</div></body></html>';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html],{type:'text/html'}));
+    a.download = 'login.html'; a.click();
+  }
   function showTab(tab) {
     document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none');
     const content = document.getElementById('tab-' + tab); if (content) content.style.display = 'block';
