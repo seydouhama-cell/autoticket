@@ -255,6 +255,27 @@ app.post('/api/auth/login', async (req, res) => {
     res.status(500).json({ message: 'Erreur', error: error.message });
   }
 });
+app.delete('/api/auth/me', auth, requireAuth, async (req, res) => {
+  try {
+    const { password } = req.body;
+    if (!password) return res.status(400).json({ message: 'Mot de passe requis pour supprimer le compte' });
+    const user = await User.findById(req.authUserId);
+    if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
+    const isValid = await bcrypt.compare(password, user.password);
+    if (!isValid) return res.status(401).json({ message: 'Mot de passe incorrect' });
+    if ((user.balance || 0) > 0) return res.status(400).json({ message: `Tu as encore ${user.balance} FCFA sur ton compte. Retire ton argent avant de supprimer ton compte.` });
+    const zones = await Zone.find(zoneFilterForUser(user._id));
+    const zoneIds = zones.map(z => z._id);
+    await Ticket.deleteMany({ $or: [{ userId: user._id }, { zoneId: { $in: zoneIds } }] });
+    await Product.deleteMany({ userId: user._id });
+    await Order.deleteMany({ userId: user._id });
+    await Withdrawal.deleteMany({ userId: user._id });
+    await Subscription.deleteMany({ userId: user._id });
+    await Zone.deleteMany(zoneFilterForUser(user._id));
+    await User.findByIdAndDelete(user._id);
+    res.json({ success: true, message: 'Compte supprimé définitivement' });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
 
 app.get('/api/zones/:id', auth, async (req, res) => {
   try {
