@@ -47,7 +47,7 @@
   <div id="alert"></div>
   <div id="form-inscription">
     <div style="text-align:center;margin-bottom:12px;">
-      <span class="badge-trial">🎁 7 jours d'essai gratuit — sans paiement</span>
+      <span class="badge-trial">🎁: 15 jours d'essai gratuit — sans paiement</span>
     </div>
     <h2>📝 Créer un compte vendeur</h2>
     <form id="register-form">
@@ -132,7 +132,7 @@
         if (zone) localStorage.setItem('pendingZoneName', zone);
         document.getElementById('form-inscription').classList.add('hidden');
         document.getElementById('page-succes').classList.remove('hidden');
-        showMessage('✅ Compte créé avec succès ! 7 jours d\'essai gratuit.', 'success');
+        showMessage('✅ Compte créé avec succès !: 15 jours d\'essai gratuit.', 'success');
       } else if (response.status === 409) {
         showMessage('Cet email est déjà utilisé. Connecte-toi ou utilise un autre email.', 'error');
         btn.disabled = false;
