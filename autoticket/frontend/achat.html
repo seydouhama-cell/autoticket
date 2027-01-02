@@ -52,10 +52,11 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 <div class="summary" id="payment-summary"></div>
 <div class="form-group"><label>Numéro de téléphone</label><input type="tel" id="customer-phone" placeholder="Ex:  90000000"></div>
 <button class="btn" style="background:#e67e22;color:white;font-size:18px;padding:16px;margin-bottom:16px" onclick="initiateAirtel()">📱 Payer avec Airtel Money</button>
+<button class="btn" style="background:#1dc4f5;color:white;font-size:18px;padding:16px;margin-bottom:16px" onclick="initiateWave()">🌊 Payer avec Wave</button>
 <button class="btn btn-outline" id="back-btn">← Retour</button>
 </div>
 <div id="step-airtel" class="hidden">
-<h2>📱 Paiement Airtel Money</h2><br>
+<h2 id="manual-title">📱 Paiement Airtel Money</h2><br>
 <div class="airtel-box">
 <p class="step-label">Étape 1 : Copiez le numéro</p>
 <div class="airtel-number" id="airtel-number">--------</div>
@@ -66,16 +67,16 @@ input{width:100%;padding:12px 14px;border:2px solid #e0e4e8;border-radius:12px;f
 <button class="btn btn-primary" onclick="copyText(document.getElementById('airtel-amount').dataset.raw,'Montant copié')">📋 Copier le montant</button>
 <div class="airtel-warn">⚠️ Ne changez pas le montant, même de 1 FCFA.<br>C'est ce montant exact qui reconnaît votre paiement.</div>
 </div>
-<p class="step-label" style="text-align:center">Étape 3 : Ouvrez Airtel Money et envoyez l'argent au numéro copié</p>
+<p class="step-label" id="manual-step3" style="text-align:center">Étape 3 : Ouvrez Airtel Money et envoyez l'argent au numéro copié</p>
 <br>
-<a class="btn btn-success" href="tel:*436%23" style="font-size:18px;padding:16px">📞 Ouvrir Airtel Money (*436#)</a>
+<a class="btn btn-success" id="manual-open" href="tel:*436%23" style="font-size:18px;padding:16px">📞 Ouvrir Airtel Money (*436#)</a>
 <br>
 <p style="text-align:center;font-size:14px;color:#7f8c8d">Après l'envoi, revenez sur cette page.<br>Votre ticket arrivera automatiquement ici.</p>
 <p id="airtel-waiting" style="text-align:center;padding:16px;font-weight:600">⏳ En attente de votre paiement...</p>
 </div>
 <div id="step-loading" class="hidden"><p id="loading-text" style="text-align:center;padding:30px">⏳ Confirmation du paiement...</p></div>
 <div id="step-success" class="hidden" style="text-align:center"><h2>✅ Ticket reçu !</h2><div id="ticket-code">WIFI-XXXX</div><p style="font-size:13px;color:#7f8c8d;margin:10px 0">Paiement confirmé<br>Entrez ces identifiants dans la page WiFi</p><button class="btn btn-success" id="copy-btn" style="margin-bottom:10px">📋 Copier le code</button><button class="btn btn-success" id="reset-btn">🔁 Nouvel achat</button></div>
-<div class="footer"><p>🔒 Paiement sécurisé - Airtel Money</p></div>
+<div class="footer"><p>🔒 Paiement sécurisé - Airtel Money / Wave</p></div>
 </div>
 <script>
 const API_URL='https://autoticket-backend-ktsj.onrender.com/api';
@@ -193,7 +194,7 @@ async function loadProducts(){
 
 async function pollOrder(orderId,label){
   label = label || 'PMAfrik';
-  const isAirtel = label === 'Airtel Money';
+  const isAirtel = label === 'Airtel Money' || label === 'Wave';
   if(!isAirtel){
     document.getElementById('step-products').classList.add('hidden');
     document.getElementById('step-payment').classList.add('hidden');
@@ -267,12 +268,52 @@ async function initiateAirtel(){
     const res=await apiCall('/payment/airtel/initiate','POST',{userId:USER_ID,zoneId:ZONE_ID,productId:selectedProductId,customerPhone:phone});
     if(res.success===false) throw new Error(res.message||'Paiement non créé');
     if(!res.orderId) throw new Error('Paiement créé mais sans orderId');
+    document.getElementById('manual-title').textContent='📱 Paiement Airtel Money';
+    document.getElementById('manual-step3').textContent="Étape 3 : Ouvrez Airtel Money et envoyez l'argent au numéro copié";
+    const openBtn=document.getElementById('manual-open');
+    openBtn.textContent='📞 Ouvrir Airtel Money (*436#)';
+    openBtn.href='tel:*436%23';
     document.getElementById('airtel-amount').textContent = Number(res.amountToPay).toLocaleString()+' FCFA';
     document.getElementById('airtel-amount').dataset.raw = String(res.amountToPay);
     document.getElementById('airtel-number').textContent = res.receiverNumber;
     document.getElementById('step-loading').classList.add('hidden');
     document.getElementById('step-airtel').classList.remove('hidden');
     await pollOrder(res.orderId,'Airtel Money');
+  }catch(e){
+    showMessage('❌ '+e.message,'error');
+    document.getElementById('step-loading').classList.add('hidden');
+    document.getElementById('step-airtel').classList.add('hidden');
+    document.getElementById('step-payment').classList.remove('hidden');
+  } finally { isPaying=false; }
+}
+
+async function initiateWave(){
+  if(isPaying) return;
+  const rawPhone=document.getElementById('customer-phone').value.trim();
+  const phone=normalizePhone(rawPhone);
+  if(!phone||phone.length<11){showMessage('Numéro invalide. Ex:  90000000','error');return;}
+  if(!selectedProductId){showMessage('Sélectionnez un forfait','error');return;}
+  if(!USER_ID) await loadZoneInfo();
+  if(!USER_ID){ showMessage('❌ Zone invalide : vendeur introuvable. Scanne le nouveau QR.','error'); return; }
+  isPaying=true;
+  document.getElementById('step-payment').classList.add('hidden');
+  document.getElementById('step-loading').classList.remove('hidden');
+  document.getElementById('loading-text').textContent='⏳ Préparation du paiement Wave...';
+  try{
+    const res=await apiCall('/payment/wave/initiate','POST',{userId:USER_ID,zoneId:ZONE_ID,productId:selectedProductId,customerPhone:phone});
+    if(res.success===false) throw new Error(res.message||'Paiement non créé');
+    if(!res.orderId) throw new Error('Paiement créé mais sans orderId');
+    document.getElementById('manual-title').textContent='🌊 Paiement Wave';
+    document.getElementById('manual-step3').textContent="Étape 3 : Ouvrez votre application Wave et envoyez l'argent au numéro copié";
+    const openBtn=document.getElementById('manual-open');
+    openBtn.textContent='🌊 Ouvrir Wave';
+    openBtn.href='intent://launch#Intent;package=com.wave.personal;end';
+    document.getElementById('airtel-amount').textContent = Number(res.amountToPay).toLocaleString()+' FCFA';
+    document.getElementById('airtel-amount').dataset.raw = String(res.amountToPay);
+    document.getElementById('airtel-number').textContent = res.receiverNumber;
+    document.getElementById('step-loading').classList.add('hidden');
+    document.getElementById('step-airtel').classList.remove('hidden');
+    await pollOrder(res.orderId,'Wave');
   }catch(e){
     showMessage('❌ '+e.message,'error');
     document.getElementById('step-loading').classList.add('hidden');

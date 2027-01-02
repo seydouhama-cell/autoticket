@@ -163,16 +163,29 @@
       <hr style="margin:16px 0;border:none;border-top:1px solid #e9ecef;"><h4 id="tickets-title">📋 Tickets disponibles</h4><div id="ticket-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"></div><div id="tickets-list" style="max-height:400px;overflow-y:auto;background:#f8f9fa;border-radius:10px;padding:8px;"><p style="color:#7f8c8d;text-align:center;padding:16px;">Aucun ticket</p></div>
     </div>
     <div class="table-wrap" id="tab-retrait" style="display:none;"><h3>💰 Retirer mes fonds</h3><p style="color:#7f8c8d;font-size:13px;margin-bottom:12px;">Aucune commission - 0%. Montant minimum 1 000 FCFA.</p><div class="form-group"><label>Montant (FCFA)</label><input type="number" id="withdraw-amount" placeholder="1000 minimum"></div><div class="form-group"><label>Numéro Mobile Money</label><input type="tel" id="withdraw-phone" placeholder="98765432"></div><div class="form-group"><label>Méthode</label><select id="withdraw-method"><option value="airtelmoney">Airtel Money</option><option value="orangemoney">Orange Money</option><option value="moov">Moov Flooz</option><option value="mynita">MyNita</option><option value="amanata">AmanaTa</option></select></div><button class="btn btn-success" id="withdraw-btn">📤 Demander le retrait</button></div>
-    <div class="table-wrap" id="tab-airtel" style="display:none;">
+   <div class="table-wrap" id="tab-airtel" style="display:none;">
       <h3>📱 Paiement Airtel Money direct</h3>
       <p style="color:#7f8c8d;font-size:14px;margin-bottom:12px;">L'argent de vos clients arrive directement sur votre numéro Airtel Money, sans commission. Configurez votre numéro, puis installez l'application de transfert SMS sur le téléphone qui reçoit les SMS Airtel Money.</p>
       <div class="form-group"><label>Mon numéro Airtel Money (8 chiffres)</label><input type="tel" id="airtel-number" placeholder="Ex: 96724257"></div>
       <button class="btn btn-primary" onclick="saveAirtel()" style="margin-bottom:16px;">💾 Enregistrer mon numéro</button>
       <div id="airtel-config" style="display:none;">
         <div class="form-group"><label>Adresse à mettre dans l'application SMS (URL)</label><input type="text" id="airtel-webhook" readonly></div>
-        <div class="form-group"><label>Code secret à mettre dans l'application SMS (en-tête x-sms-secret)</label><input type="text" id="airtel-secret" readonly></div>
+        <div class="form-group"><label>Code secret à mettre dans l'application SMS (en-tête x-sms-secret)</label><div style="display:flex;gap:8px;"><input type="password" id="airtel-secret" readonly style="flex:1;"><button type="button" class="btn" onclick="toggleSecret('airtel-secret',this)">👁️</button></div></div>
         <p style="font-size:13px;color:#922b21;background:#fadbd8;padding:10px;border-radius:8px;">⚠️ Gardez ce code secret pour vous. Ne le partagez avec personne.</p>
         <p style="font-size:13px;color:#7f8c8d;margin-top:10px;">Dans l'application, transférez uniquement les SMS venant de <strong>AIRTELMONEY</strong>, en méthode POST, avec le contenu du SMS.</p>
+      </div>
+
+      <hr style="margin:28px 0;border:none;border-top:1px solid #e5e8e8;">
+
+      <h3>🌊 Paiement Wave direct</h3>
+      <p style="color:#7f8c8d;font-size:14px;margin-bottom:12px;">L'argent de vos clients arrive directement sur votre numéro Wave, sans commission. Configurez votre numéro, puis installez MacroDroid sur le téléphone qui a l'application Wave, pour transférer les notifications Wave.</p>
+      <div class="form-group"><label>Mon numéro Wave (8 chiffres)</label><input type="tel" id="wave-number" placeholder="Ex: 96724257"></div>
+      <button class="btn btn-primary" onclick="saveWave()" style="margin-bottom:16px;">💾 Enregistrer mon numéro Wave</button>
+      <div id="wave-config" style="display:none;">
+        <div class="form-group"><label>Adresse à mettre dans MacroDroid (URL)</label><input type="text" id="wave-webhook" readonly></div>
+        <div class="form-group"><label>Code secret à mettre dans MacroDroid (en-tête x-sms-secret)</label><div style="display:flex;gap:8px;"><input type="password" id="wave-secret" readonly style="flex:1;"><button type="button" class="btn" onclick="toggleSecret('wave-secret',this)">👁️</button></div></div>
+        <p style="font-size:13px;color:#922b21;background:#fadbd8;padding:10px;border-radius:8px;">⚠️ Gardez ce code secret pour vous. Ne le partagez avec personne.</p>
+        <p style="font-size:13px;color:#7f8c8d;margin-top:10px;">Dans MacroDroid, transférez uniquement les notifications venant de l'application <strong>Wave</strong>, en méthode POST, avec le titre et le texte de la notification.</p>
       </div>
     </div>
     <div class="table-wrap" id="tab-parametres" style="display:none;">
@@ -459,7 +472,7 @@
     const menuItem = document.querySelector('.menu li[onclick*="' + tab + '"]'); if (menuItem) menuItem.classList.add('active');
     const titles = { 'overview': '📊 Vue d\'ensemble', 'affiche-qr': '🖼️ Mon affiche QR', 'guide': '📖 Guide', 'faq': '❓ FAQ & aide', 'ventes': '📈 Ventes', 'forfaits': '📦 Gestion des forfaits', 'tickets': '🎫 Gestion des tickets', 'retrait': '💰 Retraits', 'airtel': '📱 Paiement Airtel Money', 'parametres': '⚙️ Paramètres', 'mikrotik-config': '🛜 Configuration MikroTik' };
     document.getElementById('page-title').textContent = titles[tab] || '📊 Dashboard';
-    if (tab === 'ventes') loadVentes(); if (tab === 'airtel') loadAirtelSettings(); if (tab === 'tickets') loadTickets(); if (tab === 'affiche-qr') updateQR();
+    if (tab === 'ventes') loadVentes(); if (tab === 'airtel') loadAirtelSettings(); loadWaveSettings(); if (tab === 'tickets') loadTickets(); if (tab === 'affiche-qr') updateQR();
   }
   function showDefaultTab() { document.querySelectorAll('.table-wrap').forEach(el => el.style.display = 'none'); document.getElementById('tab-overview').style.display = 'block'; document.querySelectorAll('.menu li').forEach(el => el.classList.remove('active')); const el = document.querySelector('.menu li[onclick*="overview"]'); if (el) el.classList.add('active'); }
   async function loadAirtelSettings() {
@@ -470,6 +483,21 @@
     const airtelNumber = document.getElementById('airtel-number').value.trim();
     if (!/^\d{8}$/.test(airtelNumber)) { alert('Numéro invalide, 8 chiffres requis.'); return; }
     try { const data = await apiCall('/settings/airtel', 'POST', { airtelNumber }); document.getElementById('airtel-webhook').value = data.webhookUrl; document.getElementById('airtel-secret').value = data.smsSecret; document.getElementById('airtel-config').style.display = 'block'; alert('✅ Numéro Airtel enregistré !'); }
+    catch (e) { alert('Erreur: ' + e.message); }
+  }
+    function toggleSecret(id, btn) {
+    const input = document.getElementById(id);
+    if (input.type === 'password') { input.type = 'text'; btn.textContent = '🙈'; }
+    else { input.type = 'password'; btn.textContent = '👁️'; }
+  }
+  async function loadWaveSettings() {
+    try { const data = await apiCall('/settings/wave', 'GET'); if (data.waveNumber) document.getElementById('wave-number').value = data.waveNumber; if (data.smsSecret) { document.getElementById('wave-webhook').value = data.webhookUrl; document.getElementById('wave-secret').value = data.smsSecret; document.getElementById('wave-config').style.display = 'block'; } }
+    catch (e) { console.error('Erreur Wave:', e); }
+  }
+  async function saveWave() {
+    const waveNumber = document.getElementById('wave-number').value.trim();
+    if (!/^\d{8}$/.test(waveNumber)) { alert('Numéro invalide, 8 chiffres requis.'); return; }
+    try { const data = await apiCall('/settings/wave', 'POST', { waveNumber }); document.getElementById('wave-webhook').value = data.webhookUrl; document.getElementById('wave-secret').value = data.smsSecret; document.getElementById('wave-config').style.display = 'block'; alert('✅ Numéro Wave enregistré !'); }
     catch (e) { alert('Erreur: ' + e.message); }
   }
   function logout() { localStorage.clear(); window.location.href = 'login.html'; }

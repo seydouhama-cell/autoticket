@@ -13,6 +13,7 @@ const UserSchema = new mongoose.Schema({
   gpsLng: { type: Number, default: null },
   isActive: { type: Boolean, default: true },
   airtelNumber: { type: String, default: '' },
+  waveNumber: { type: String, default: '' },
   smsSecret: { type: String, default: '', select: false }
 }, { timestamps: true });
 

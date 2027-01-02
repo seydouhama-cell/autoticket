@@ -848,6 +848,122 @@ app.post('/api/payment/sms-airtel', async (req, res) => {
     return res.status(500).json({ message: 'Erreur SMS', error: error.message });
   }
 });
+app.get('/api/settings/wave', auth, requireAuth, async (req, res) => {
+  try {
+    const user = await User.findById(req.authUserId).select('+smsSecret');
+    if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
+    res.json({
+      waveNumber: user.waveNumber || '',
+      smsSecret: user.smsSecret || '',
+      webhookUrl: `${BACKEND_URL}/api/payment/notif-wave`
+    });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/settings/wave', auth, requireAuth, async (req, res) => {
+  try {
+    const waveNumber = (req.body.waveNumber || '').toString().replace(/\D/g, '');
+    if (!/^\d{8}$/.test(waveNumber)) return res.status(400).json({ message: 'Numéro Wave invalide, 8 chiffres requis' });
+    const user = await User.findById(req.authUserId).select('+smsSecret');
+    if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
+    user.waveNumber = waveNumber;
+    if (!user.smsSecret) user.smsSecret = crypto.randomBytes(16).toString('hex');
+    await user.save();
+    res.json({
+      success: true,
+      waveNumber: user.waveNumber,
+      smsSecret: user.smsSecret,
+      webhookUrl: `${BACKEND_URL}/api/payment/notif-wave`
+    });
+  } catch (e) { res.status(500).json({ message: 'Erreur', error: e.message }); }
+});
+
+app.post('/api/payment/wave/initiate', async (req, res) => {
+  try {
+    let { userId, productId, customerPhone, zoneId: bodyZoneId } = req.body;
+    if (!userId && bodyZoneId) { try { const z = await Zone.findById(bodyZoneId); if (z) userId = z.userId || z.ownerId || z.owner; } catch (e) {} }
+    if (!userId && productId) { try { const p = await Product.findById(productId); if (p) userId = p.userId; } catch (e) {} }
+    if (!userId || !productId || !customerPhone) return res.status(400).json({ message: 'Tous les champs sont requis' });
+    const product = await Product.findOne({ _id: productId, userId });
+    if (!product) return res.status(404).json({ message: 'Forfait non trouvé' });
+    if (product.zoneId && bodyZoneId && String(product.zoneId) !== String(bodyZoneId)) return res.status(400).json({ message: 'Ce forfait n appartient pas à cette zone' });
+    const zoneId = product.zoneId || bodyZoneId;
+    if (!zoneId) return res.status(400).json({ message: 'Aucune zone associée' });
+    const ticketDispo = await Ticket.countDocuments({ zoneId, profileId: productId, etat: 'disponible' });
+    if (ticketDispo === 0) return res.status(400).json({ message: 'Plus de tickets disponibles' });
+    const seller = await User.findById(userId);
+    if (!seller || !seller.waveNumber) return res.status(400).json({ message: 'Ce vendeur n a pas encore configuré son numéro Wave' });
+
+    const depuis = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const enAttente = await Order.find({ userId, status: 'pending', 'meta.method': 'wave_notif', createdAt: { $gte: depuis } }).select('amount');
+    const pris = new Set(enAttente.map(o => o.amount));
+    let code = null;
+    for (let i = 1; i <= 99; i++) {
+      const candidat = product.price + i;
+      if (!pris.has(candidat)) { code = i; break; }
+    }
+    if (code === null) return res.status(503).json({ message: 'Trop de commandes en attente, réessayez dans quelques minutes' });
+
+    const amountToPay = product.price + code;
+    const order = new Order({
+      userId, zoneId, productId, customerPhone,
+      amount: amountToPay, status: 'pending',
+      transactionId: `WAV-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+      meta: { method: 'wave_notif', baseAmount: product.price, code }
+    });
+    await order.save();
+    return res.json({ success: true, orderId: order._id, amountToPay, baseAmount: product.price, receiverNumber: seller.waveNumber });
+  } catch (error) {
+    console.error('Erreur Wave initiate:', error.message);
+    return res.status(500).json({ success: false, message: 'Erreur initiation Wave', error: error.message });
+  }
+});
+
+app.post('/api/payment/notif-wave', async (req, res) => {
+  try {
+    const secret = req.headers['x-sms-secret'] || '';
+    if (!secret) return res.status(403).json({ message: 'Secret manquant' });
+    const seller = await User.findOne({ smsSecret: secret }).select('+smsSecret');
+    if (!seller) return res.status(403).json({ message: 'Secret invalide' });
+
+    const title = (req.body.title || '').toString();
+    const message = (req.body.message || req.body.text || req.body.body || '').toString();
+    const texte = (title + ' ' + message).trim();
+    console.log('NOTIF WAVE vendeur:', seller.email, '|', texte);
+
+    const bas = texte.toLowerCase();
+    const sortant = /(envoy|paye|payé|paiement|retrait|achat)/.test(bas);
+    const entrant = /(recu|reçu|depot|dépôt|transfert recu|transfert reçu|credite|crédité)/.test(bas);
+    if (sortant && !entrant) return res.json({ ok: true, ignore: 'sortant' });
+
+    let amount = null;
+    let m = texte.match(/(?:recu|reçu|depot|dépôt|transfert)[^0-9]{0,30}([\d][\d\s.]*)\s*(?:FCFA|F\b)/i);
+    if (!m) m = texte.match(/([\d][\d\s.]*)\s*(?:FCFA|F\b)/i);
+    if (m) amount = parseInt(m[1].replace(/[\s.]/g, ''), 10);
+    if (!amount) return res.json({ ok: true, ignore: 'montant introuvable', texte });
+
+    const depuis = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const order = await Order.findOne({
+      userId: seller._id,
+      status: 'pending', amount,
+      'meta.method': 'wave_notif',
+      createdAt: { $gte: depuis }
+    }).sort({ createdAt: 1 });
+    if (!order) {
+      console.log('Notif Wave sans commande correspondante:', seller.email, amount);
+      return res.json({ ok: true, ignore: 'aucune commande pour ce montant', amount });
+    }
+    order.meta = { ...order.meta, notifText: texte };
+    await order.save();
+    const confirmed = await confirmerCommande(order);
+    console.log('Commande Wave confirmee:', order._id, amount);
+    return res.json({ success: true, orderId: order._id, status: confirmed ? confirmed.status : 'failed' });
+  } catch (error) {
+    console.error('Erreur notif Wave:', error.message);
+    return res.status(500).json({ message: 'Erreur notif Wave', error: error.message });
+  }
+});
+
 
 app.get('/api/admin/commissions/stats', requireAdmin, async (req, res) => {
   try {
